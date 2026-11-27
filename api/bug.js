@@ -8,8 +8,15 @@
  *   BUG_WEBHOOK_KEY_HEADER  — style=header үед толгойн нэр (жишээ: X-Webhook-Key)
  *   BUG_WEBHOOK_KEY_PARAM   — style=query үед параметрийн нэр (анхдагч: key)
  *   BUG_ALLOWED_ORIGINS     — (сонголттой) нэмэлт зөвшөөрөгдсөн origin-ууд, таслалаар
- * Хариу: {ok:true} | {ok:false, error:"<код>"}.  Тохиргоо дутуу → 503 {error:"not_configured"}.
+ *   EAHS_DB_EMAIL / EAHS_DB_PASSWORD — (v38) эрүүл ахуйчийн эрхтэй Firebase Auth бүртгэл: мэдээлэл RTDB eahs/v2/bugreports/{id}-д ХАДГАЛАГДАНА
+ *                           (webhook/бот ажиллахгүй байсан ч алдагдахгүй). Эрүүл ахуйч самбарын «Алдааны мэдээлэл» хэсгээс харна.
+ * Хариу: {ok:true} | {ok:false, error:"<код>"}.  Webhook ТЭГЭЭД RTDB хоёулаа тохиргоогүй → 503 {error:"not_configured"}.
+ *   Хадгалалт эсвэл webhook аль нэг нь амжилттай бол {ok:true}.
  */
+const DB_URL_DEFAULT = "https://borluulalt-f9d70-default-rtdb.asia-southeast1.firebasedatabase.app";
+const ROOT = "eahs/v2";
+const API_KEY = "AIzaSyCj0zqo31QoCw2ggpOl2Aewu8u95azL6jQ";   // Firebase вэб API түлхүүр (нийтэд ил, апп-д байгаа)
+const TZ = "Asia/Ulaanbaatar";
 const MAX_BYTES = 400 * 1024;
 const DESC_MAX = 2000;
 const SHOT_MAX = 290 * 1024;          // ≈200KB JPEG → base64 (~273KB) + толгой
@@ -140,6 +147,48 @@ function buildUpstream(env) {
   return { url: u.toString(), headers };
 }
 
+/* ---------- v38: RTDB-д хадгалах (eahs/v2/bugreports/{id}, bugimg/{id}) ---------- */
+let _tok = { v: null, exp: 0 };
+async function dbToken(env) {
+  if (_tok.v && Date.now() < _tok.exp) return _tok.v;
+  const base = String(env.EAHS_AUTH_URL || "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword");
+  const r = await fetch(`${base}?key=${API_KEY}`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: env.EAHS_DB_EMAIL, password: env.EAHS_DB_PASSWORD, returnSecureToken: true }) });
+  if (!r.ok) throw Object.assign(new Error("auth_failed"), { status: r.status });
+  const j = await r.json();
+  _tok = { v: j.idToken, exp: Date.now() + 50 * 60000 };
+  return _tok.v;
+}
+function ubTime(d) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })
+    .formatToParts(d).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day} ${String(+p.hour % 24).padStart(2, "0")}:${p.minute}`;
+}
+const dbConfigured = env => !!(env.EAHS_DB_EMAIL && env.EAHS_DB_PASSWORD);
+function newId() { return "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function toRecord(id, report, origin, now) {
+  const c = report.context;
+  return {
+    id, ts: now.getTime(), at: ubTime(now), status: "new", fwd: "pending",
+    desc: report.description, role: c.role, sap: c.sap || "", view: c.view, nav: c.nav, path: c.path, appVersion: c.appVersion,
+    ua: c.userAgent.slice(0, 200), origin: str(origin, 80), hasShot: !!report.screenshot,
+    errors: c.errors.slice(-5).map(e => ({ message: e.message.slice(0, 300), source: e.source.slice(0, 120), line: e.line, view: e.view })),
+  };
+}
+async function dbPut(env, path, value, method) {
+  const dbUrl = String(env.EAHS_DB_URL || DB_URL_DEFAULT).replace(/\/+$/, "");
+  const token = await dbToken(env);
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), UPSTREAM_TIMEOUT_MS);
+  try {
+    const r = await fetch(`${dbUrl}/${ROOT}/${path}.json?auth=${encodeURIComponent(token)}`, { method: method || "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value), signal: ac.signal });
+    if (!r.ok) { if (r.status === 401) _tok = { v: null, exp: 0 }; throw Object.assign(new Error("db_" + r.status), { status: r.status }); }
+  } finally { clearTimeout(t); }
+}
+async function persist(env, rec, shot) {
+  await dbPut(env, "bugreports/" + rec.id, rec);
+  if (shot) { try { await dbPut(env, "bugimg/" + rec.id, shot); } catch (e) { console.error("bug persist img:", e && e.message); await dbPut(env, "bugreports/" + rec.id + "/hasShot", false, "PUT").catch(() => {}); } }
+}
+
 async function handler(req, res, envIn) {
   const env = envIn || process.env;
   if (req.method === "OPTIONS") { res.statusCode = 204; res.setHeader("Allow", "POST, OPTIONS"); return res.end(); }
@@ -162,28 +211,43 @@ async function handler(req, res, envIn) {
   }
 
   const up = buildUpstream(env);
-  if (up.error) { console.error("bug relay:", up.error); return send(res, 503, { ok: false, error: up.error }); }
+  const canDb = dbConfigured(env);
+  if (up.error && !canDb) { console.error("bug relay:", up.error); return send(res, 503, { ok: false, error: up.error }); }
 
   const report = clean(body);
-  const payload = {
-    type: "eahs-bug-report", version: 1,
-    receivedAt: new Date().toISOString(),
-    site: { origin, host: hdr(req, "x-forwarded-host") || hdr(req, "host"),
-      commit: String(env.VERCEL_GIT_COMMIT_SHA || "").slice(0, 12) || null, env: env.VERCEL_ENV || null,
-      deploymentUrl: env.VERCEL_URL || null, country: hdr(req, "x-vercel-ip-country") || null },
-    ...report,
-  };
-  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), UPSTREAM_TIMEOUT_MS);
-  try {
-    const r = await fetch(up.url, { method: "POST", headers: up.headers, body: JSON.stringify(payload), signal: ac.signal });
-    if (!r.ok) { console.error("bug relay: upstream status", r.status); return send(res, 502, { ok: false, error: "upstream_" + r.status }); }
-    return send(res, 200, { ok: true });
-  } catch (e) {
-    console.error("bug relay: upstream", e && e.name === "AbortError" ? "timeout" : "unreachable");
-    return send(res, 502, { ok: false, error: e && e.name === "AbortError" ? "upstream_timeout" : "upstream_unreachable" });
-  } finally { clearTimeout(t); }
+  const now = new Date();
+  const id = newId();
+  // 1) Эхлээд RTDB-д хадгална — бот/webhook унасан ч мэдээлэл алдагдахгүй
+  let saved = false;
+  if (canDb) {
+    try { await persist(env, toRecord(id, report, origin, now), report.screenshot || ""); saved = true; }
+    catch (e) { console.error("bug persist:", e && (e.message || e.name)); }
+  }
+  // 2) Webhook руу дамжуулна
+  let fwdErr = up.error || null;
+  if (!up.error) {
+    const payload = {
+      type: "eahs-bug-report", version: 1, id: saved ? id : null,
+      receivedAt: now.toISOString(),
+      site: { origin, host: hdr(req, "x-forwarded-host") || hdr(req, "host"),
+        commit: String(env.VERCEL_GIT_COMMIT_SHA || "").slice(0, 12) || null, env: env.VERCEL_ENV || null,
+        deploymentUrl: env.VERCEL_URL || null, country: hdr(req, "x-vercel-ip-country") || null },
+      ...report,
+    };
+    const ac = new AbortController(); const t = setTimeout(() => ac.abort(), UPSTREAM_TIMEOUT_MS);
+    try {
+      const r = await fetch(up.url, { method: "POST", headers: up.headers, body: JSON.stringify(payload), signal: ac.signal });
+      if (!r.ok) { console.error("bug relay: upstream status", r.status); fwdErr = "upstream_" + r.status; }
+    } catch (e) {
+      console.error("bug relay: upstream", e && e.name === "AbortError" ? "timeout" : "unreachable");
+      fwdErr = e && e.name === "AbortError" ? "upstream_timeout" : "upstream_unreachable";
+    } finally { clearTimeout(t); }
+  }
+  if (saved) await dbPut(env, "bugreports/" + id + "/fwd", fwdErr ? "fail:" + fwdErr : (up.error ? "none" : "ok")).catch(() => {});
+  if (saved || !fwdErr) return send(res, 200, { ok: true });
+  return send(res, 502, { ok: false, error: fwdErr });
 }
 
 module.exports = (req, res) => handler(req, res);
 module.exports.handler = handler;
-module.exports._test = { buildUpstream, clean, scrub, originAllowed, MAX_BYTES };
+module.exports._test = { buildUpstream, clean, scrub, originAllowed, toRecord, MAX_BYTES };

@@ -1333,3 +1333,15 @@ table.fcrit td.rk0,table.fcrit td.rk1,table.fcrit td.rk2,table.fcrit th.rk0,tabl
   animation:bestfall 2.4s ease-in calc(var(--i) * 0.08s) infinite;
   background:hsl(calc(20 + var(--i) * 17), 85%, 55%)}
 @keyframes bestfall{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(110%) rotate(220deg);opacity:0}}
+
+/* —— v38: УХААН огнооны шүүлт + алдааны мэдээлэл —— */
+.ufilt{display:grid;gap:10px;margin:8px 0}
+.ufilt .frow{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:999px;overflow:hidden;background:var(--surface);width:max-content;max-width:100%}
+.seg button{border:0;background:transparent;padding:8px 14px;font:inherit;font-weight:600;font-size:14px;color:var(--brand-800);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line-2)}
+.seg button.on{background:var(--brand);color:#fff}
+.seg button:focus-visible{outline:none;box-shadow:var(--ring)}
+.bugitem .bugdesc{white-space:pre-wrap;margin:8px 0;font-size:15px}
+.bugitem code{font-size:12px;word-break:break-all}
+.bugitem .bugshot img{display:block}

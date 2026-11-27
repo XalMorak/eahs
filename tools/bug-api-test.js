@@ -129,6 +129,52 @@ function listen(srv) { return new Promise(r => srv.listen(0, "127.0.0.1", () => 
     ENV = { BUG_WEBHOOK_URL: "http://127.0.0.1:1/x", BUG_WEBHOOK_KEY: KEY, BUG_WEBHOOK_AUTH_STYLE: "query" };
     r = await call(good()); ok("upstream unreachable → 502, key not echoed", r.status === 502 && r.j.error === "upstream_unreachable" && !r.text.includes(KEY));
   }
+  // ---- v38: RTDB persistence (хуурамч auth + DB сервер) ----
+  {
+    const dbCalls = []; let dbStatus = 200, authStatus = 200;
+    const fake = http.createServer((req, res) => {
+      let b = ""; req.on("data", c => b += c); req.on("end", () => {
+        if (req.url.startsWith("/auth")) { res.statusCode = authStatus; return res.end(JSON.stringify({ idToken: "TOK123" })); }
+        dbCalls.push({ method: req.method, url: req.url, body: b }); res.statusCode = dbStatus; res.end("{}");
+      });
+    });
+    const fp = await listen(fake);
+    const PENV = { EAHS_DB_EMAIL: "srv@x", EAHS_DB_PASSWORD: "pw", EAHS_AUTH_URL: `http://127.0.0.1:${fp}/auth`, EAHS_DB_URL: `http://127.0.0.1:${fp}` };
+    const shot = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+    console.log("--- v38 persistence");
+    ENV = { ...PENV, BUG_WEBHOOK_URL: HOOK, BUG_WEBHOOK_KEY: KEY }; received = []; hookStatus = 200;
+    let r = await call({ ...good(), screenshot: shot });
+    const put = dbCalls.find(c => /bugreports\/b[^/]+\.json/.test(c.url) && c.method === "PUT" && !/\/fwd\./.test(c.url));
+    const rec = put && JSON.parse(put.body);
+    ok("persist+webhook → 200", r.status === 200 && r.j.ok === true, r.text);
+    ok("record written to eahs/v2/bugreports/{id} with auth token", !!rec && put.url.includes("/eahs/v2/bugreports/") && put.url.includes("auth=TOK123"));
+    ok("record fields (desc, role, sap, status=new, at, hasShot)", rec && rec.desc.startsWith("Хадгалах") && rec.role === "worker" && rec.sap === "w1" && rec.status === "new" && /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(rec.at) && rec.hasShot === true && rec.id);
+    ok("no secrets in record (password/pin/token/AIza)", !/hunter2|"pin"|AIza|abcd1234/.test(put.body));
+    ok("screenshot stored separately in bugimg/{id}", dbCalls.some(c => c.url.includes("/bugimg/" + rec.id) && JSON.parse(c.body) === shot));
+    ok("fwd flag patched to ok", dbCalls.some(c => c.url.includes("/bugreports/" + rec.id + "/fwd.json") && JSON.parse(c.body) === "ok"));
+    ok("webhook payload carries report id", received.length === 1 && JSON.parse(received[0].body).id === rec.id);
+    // webhook down but stored → still ok
+    dbCalls.length = 0; hookStatus = 500;
+    r = await call(good());
+    ok("webhook 500 but persisted → 200 ok:true", r.status === 200 && r.j.ok === true);
+    ok("fwd flag records failure", dbCalls.some(c => /\/fwd\.json/.test(c.url) && JSON.parse(c.body) === "fail:upstream_500"));
+    hookStatus = 200;
+    // DB down, webhook fine → ok; both down → 502
+    dbStatus = 500; dbCalls.length = 0; received = [];
+    r = await call(good()); ok("DB 500, webhook ok → 200", r.status === 200 && received.length === 1);
+    ENV = { ...PENV, BUG_WEBHOOK_URL: "http://127.0.0.1:1/x", BUG_WEBHOOK_KEY: KEY };
+    r = await call(good()); ok("DB 500 + webhook down → 502", r.status === 502 && r.j.error === "upstream_unreachable");
+    dbStatus = 200;
+    // DB only (no webhook configured)
+    ENV = { ...PENV }; dbCalls.length = 0;
+    r = await call(good()); ok("DB only (no webhook) → 200, stored", r.status === 200 && dbCalls.some(c => /bugreports/.test(c.url)));
+    // nothing configured
+    ENV = {}; r = await call(good()); ok("nothing configured → 503", r.status === 503);
+    // validation still first: empty description → 400, nothing stored
+    ENV = { ...PENV, BUG_WEBHOOK_URL: HOOK, BUG_WEBHOOK_KEY: KEY }; dbCalls.length = 0;
+    r = await call({ description: "  " }); ok("empty description → 400, nothing stored", r.status === 400 && dbCalls.length === 0);
+    fake.close();
+  }
   console.log(`\nRESULT: ${pass} pass, ${fail} fail`);
   hook.close(); api.close(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error("CRASH", e); process.exit(2); });

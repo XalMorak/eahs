@@ -195,6 +195,16 @@ BESTSEEN_NODE = {".read": MEMBER,
              ".write": f"auth != null && {MYSAP} === $sap",
              "$id": {".validate": BESTSEEN_VALIDATE}}}
 
+# v38: «Алдаа мэдээлэх» хүлээн авсан мэдээлэл — bugreports/{id} (api/bug.js сервер = эрүүл ахуйчийн эрхтэй бүртгэл бичнэ), bugimg/{id} (JPEG dataURL)
+BUGREP_VALIDATE = ("!newData.exists() || (newData.child('id').isString() && newData.child('desc').isString() && newData.child('desc').val().length <= 2000"
+                   " && newData.child('at').isString() && newData.child('at').val().length <= 40"
+                   " && newData.child('status').isString() && newData.child('status').val().matches(/^(new|done|rejected|later)$/)"
+                   " && (!newData.child('kind').exists() || (newData.child('kind').isString() && newData.child('kind').val().matches(/^(bug|feature)$/)))"
+                   " && (!newData.child('fwd').exists() || (newData.child('fwd').isString() && newData.child('fwd').val().length <= 80))"
+                   " && (!newData.child('note').exists() || (newData.child('note').isString() && newData.child('note').val().length <= 500))"
+                   " && (!newData.child('ts').exists() || newData.child('ts').isNumber()))")
+BUGIMG_VALIDATE = "!newData.exists() || (newData.isString() && newData.val().matches(/^data:image\\/jpeg;base64,/) && newData.val().length <= 400000)"
+
 
 # v22: Web Push захиалга — push/{sap}/{hash}; хэрэглэгч зөвхөн өөрийн sap дор бичнэ/устгана/уншина; эрүүл ахуйч (сервер) бүгдийг уншина/устгана
 
@@ -305,6 +315,9 @@ def strict():
         "bestseen": BESTSEEN_NODE,
         # v30: ахлахын ядаргааны ярилцлага — ахлах өөрийн албаныхыг бичнэ; эрүүл ахуйч+менежер уншина
         "fatint": {".read": STAFF_R, ".indexOn": ["sap", "fatId", "alba"], ".write": False, "$id": {".write": FATINT_WRITE, ".validate": FATINT_VALIDATE}},
+        # v38: алдааны мэдээлэл — зөвхөн эрүүл ахуйч (api/bug.js-ийн сервер бүртгэл бас эрүүл ахуйч) уншина/бичнэ
+        "bugreports": {".read": HYG, ".indexOn": ["ts"], ".write": HYG, "$id": {".validate": BUGREP_VALIDATE}},
+        "bugimg": {".read": HYG, ".write": HYG, "$id": {".validate": BUGIMG_VALIDATE}},
         "$other": {".write": False}}}}}
 
 def transition():
@@ -343,6 +356,8 @@ def transition():
         "bestimg": {"$id": {".write": ANY, ".validate": BEST_IMG_VALIDATE}},
         "bestseen": {"$sap": {"$id": {".write": ANY, ".validate": BESTSEEN_VALIDATE}}},
         "fatint": {"$id": {".write": ANY, ".validate": FATINT_VALIDATE}},
+        "bugreports": {".read": HYG, ".write": HYG, "$id": {".validate": BUGREP_VALIDATE}},
+        "bugimg": {".read": HYG, ".write": HYG, "$id": {".validate": BUGIMG_VALIDATE}},
         "$other": {".write": False}}}}}
 
 if __name__ == "__main__":

@@ -97,7 +97,7 @@
 * Дэлгэц бүрт жижиг 🐞 товч: толгойтой дэлгэцэд баруун дээд буланд, самбарт (компьютер) доод хэрэглэгчийн мөрөнд / (утас) дээд толгойд, нүүр хуудас ба аюулын маягтад зүүн доод буланд хөвөгч товч.
 * Цонх: «Юу болсон бэ?» (заавал, ≤2000), сонголттой 1 дэлгэцийн зураг (браузерт JPEG ≤200 КБ болгож шахна). 60 секундэд 1 удаа.
 * Автоматаар хавсаргах: дэлгэцийн нэр, үүрэг, SAP (нэвтэрсэн бол), хувилбар (`APP_VER`), user agent, дэлгэцийн хэмжээ, цаг, сүүлийн 10 JS алдаа (`window.onerror` + `unhandledrejection`, мессеж/эх/мөр/stack — токен, түлхүүр, `pin=`/`password=` зэргийг арилгана). **Нэр, нууц үг, PIN, токен, Firebase өгөгдөл илгээхгүй.** RTDB-д бичихгүй — дүрэм өөрчлөхгүй.
-* Сервер: `api/bug.js` (Vercel Node function, хамааралгүй). POST JSON ≤400 КБ, origin шалгана (`eahs*.vercel.app`, localhost, ижил хост, `BUG_ALLOWED_ORIGINS`), цэвэрлээд `BUG_WEBHOOK_URL` руу дамжуулна.
+* Сервер: `api/bug.js` (Vercel Node function, хамааралгүй). POST JSON ≤400 КБ, origin шалгана (`eahs*.vercel.app`, localhost, ижил хост, `BUG_ALLOWED_ORIGINS`), цэвэрлээд (v38) эхлээд RTDB `eahs/v2/bugreports/{id}` (+`bugimg/{id}`)-д хадгалж (`EAHS_DB_EMAIL/EAHS_DB_PASSWORD` — эрүүл ахуйчийн эрхтэй бүртгэл), дараа нь `BUG_WEBHOOK_URL` руу дамжуулна. Аль нэг нь амжилттай бол `{ok:true}`. Эрүүл ахуйчийн самбарын «Алдаа, санал» хэсэгт жагсаалт, төлөв (Шинэ/Шийдсэн/Дараа/Татгалзсан), төрөл (Алдаа/Санал) харагдана.
 * Vercel орчны хувьсагч: `BUG_WEBHOOK_URL`, `BUG_WEBHOOK_KEY` (заавал; байхгүй бол 503 → «Түр илгээж чадсангүй»), `BUG_WEBHOOK_AUTH_STYLE` = `bearer` (анхдагч, `Authorization: Bearer KEY`) | `header` (+ `BUG_WEBHOOK_KEY_HEADER`) | `query` (+ `BUG_WEBHOOK_KEY_PARAM`, анхдагч `key`).
 * `vercel.json`: SPA rewrite `/api/*`-г залгихгүй. Тест: `node tools/bug-api-test.js`.
 

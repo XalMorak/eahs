@@ -4,7 +4,7 @@
  * офлайн үед localStorage дээр хадгалж, "pending" дараалалд үлдээгээд холбогдмогц илгээнэ.
  */
 /* ---------- Алдаа барих (v13: «Алдаа мэдээлэх»-д хавсаргана) — хамгийн эхэнд, ачаалах үеийн алдааг ч барина ---------- */
-const APP_VER = "v37 · 2026-11-05";
+const APP_VER = "v38 · 2026-11-27";
 const BUG_ERRS = [];   // сүүлийн 10 JS алдаа (ring buffer)
 const bugScrub = s => String(s==null?"":s)
   .replace(/\b(pass(?:word)?|pwd|pin|token|secret|api[_-]?key|key|auth|sig|signature|code|access_token|id_token)=([^&\s"'<>]+)/gi, "$1=[redacted]")
@@ -406,7 +406,8 @@ const SYNCED = new Set();   // үүлнээс анх ачаалагдсан цу
 function stopSync(){ SUBS.forEach(f=>{ try{ f(); }catch(e){} }); SUBS = []; SYNCED.clear(); Object.values(ADV_SUBS).forEach(f=>{ try{ f(); }catch(e){} }); ADV_SUBS = {}; }
 const OWN_COLS = ["uhaan","fatigue","infect","sleep","water"];
 function syncPlan(role){
-  if(role==="hygiene" || role==="manager") return COLS;
+  if(role==="hygiene") return [...COLS, "bugreports"];
+  if(role==="manager") return COLS;
   if(role==="supervisor") return ["users","settings","uhaan","fatigue","hazards","roster","hygcheck","notifs","svcheck","renew","wbfiles","labcerts","water","best","fatint"];
   return ["users","settings","roster","hygcheck",...OWN_COLS,"adviceIdx","adviceTo","adviceAck","best","bestseen"];
 }
@@ -673,7 +674,7 @@ function apkOffer(){
     </div>`;
 }
 function landing(){
-  closeModal("advlb"); closeModal("advmodal"); closeModal("bestmodal"); closeModal("wbbox"); closeModal("labbox"); closeModal("bugmodal"); ADV_DISMISSED = false; BEST_POP_DISMISSED = false; ADV_DRAFT = {key:null, add:[], del:{}}; BUG_DRAFT = {text:"", img:null};
+  closeModal("advlb"); closeModal("advmodal"); closeModal("bestmodal"); closeModal("wbbox"); closeModal("labbox"); closeModal("bugmodal"); ADV_DISMISSED = false; BEST_POP_DISMISSED = false; UF = {mode:"day", day:"", from:"", to:"", kind:"", alba:""}; ADV_DRAFT = {key:null, add:[], del:{}}; BUG_DRAFT = {text:"", img:null};
   setSession(null); signOutCloud(); view(landing, false);
   const app = mount(`
     <div class="land">
@@ -1762,11 +1763,11 @@ function fileToData(f){
 
 /* ======================= САМБАРЫН БҮРХҮҮЛ ======================= */
 const NAV = {
-  hygiene: [["тойм","Тойм"],["мэдэгдэл","Мэдэгдэл"],["зөвлөмж","Зөвлөмж"],["шинжилгээ","Шинжилгээ"],["тээвэр","Тээвэр"],["ариун","Ариун цэвэр"],["хяналт","Ахлахын хяналт"],["ядаргаа","Ядаргаа"],["нойр","Нойр"],["ус","Ус"],["аюул","Аюул"],["халдвар","Халдвар"],["хуваарь","Хуваарь"],["дэвтэр","Цагаан дэвтэр"],["ажилтан","Ажилтнууд"],["шилдэг","Шилдэг"],["тайлан","Тайлан, график"],["qr","QR код"],["excel","Excel"],["тохиргоо","Тохиргоо"]],
-  manager: [["тойм","Тойм"],["мэдэгдэл","Мэдэгдэл"],["зөвлөмж","Зөвлөмж"],["шинжилгээ","Шинжилгээ"],["тээвэр","Тээвэр"],["ариун","Ариун цэвэр"],["хяналт","Ахлахын хяналт"],["ядаргаа","Ядаргаа"],["нойр","Нойр"],["ус","Ус"],["аюул","Аюул"],["халдвар","Халдвар"],["хуваарь","Хуваарь"],["дэвтэр","Цагаан дэвтэр"],["ажилтан","Ажилтнууд"],["шилдэг","Шилдэг"],["тайлан","Тайлан, график"],["qr","QR код"],["excel","Excel"],["тохиргоо","Тохиргоо"]],
+  hygiene: [["тойм","Тойм"],["ухаан","УХААН"],["мэдэгдэл","Мэдэгдэл"],["зөвлөмж","Зөвлөмж"],["шинжилгээ","Шинжилгээ"],["тээвэр","Тээвэр"],["ариун","Ариун цэвэр"],["хяналт","Ахлахын хяналт"],["ядаргаа","Ядаргаа"],["нойр","Нойр"],["ус","Ус"],["аюул","Аюул"],["халдвар","Халдвар"],["хуваарь","Хуваарь"],["дэвтэр","Цагаан дэвтэр"],["ажилтан","Ажилтнууд"],["шилдэг","Шилдэг"],["тайлан","Тайлан, график"],["qr","QR код"],["excel","Excel"],["баг","Алдаа, санал"],["тохиргоо","Тохиргоо"]],
+  manager: [["тойм","Тойм"],["ухаан","УХААН"],["мэдэгдэл","Мэдэгдэл"],["зөвлөмж","Зөвлөмж"],["шинжилгээ","Шинжилгээ"],["тээвэр","Тээвэр"],["ариун","Ариун цэвэр"],["хяналт","Ахлахын хяналт"],["ядаргаа","Ядаргаа"],["нойр","Нойр"],["ус","Ус"],["аюул","Аюул"],["халдвар","Халдвар"],["хуваарь","Хуваарь"],["дэвтэр","Цагаан дэвтэр"],["ажилтан","Ажилтнууд"],["шилдэг","Шилдэг"],["тайлан","Тайлан, график"],["qr","QR код"],["excel","Excel"],["тохиргоо","Тохиргоо"]],
   supervisor: [["тойм","УХААН шалгах"],["ухаан","УХААН бөглөх"],["мэдэгдэл","Мэдэгдэл"],["шинжилгээ","Шинжилгээ"],["ариун","Ариун цэвэр"],["хяналт","Хяналтын хуудас"],["ядаргаа","Ядаргаа"],["аюул","Аюул"],["ажилтан","Ажилтнууд"],["шилдэг","Шилдэг"],["тохиргоо","Тохиргоо"]]
 };
-const NAV_IC = {"тойм":"grid","ухаан":"checks","мэдэгдэл":"bell","зөвлөмж":"chat","шинжилгээ":"flask","тээвэр":"truck","ариун":"drop","хяналт":"clipboard","ядаргаа":"battery","нойр":"moon","ус":"drop","аюул":"alert","халдвар":"virus","хуваарь":"calendar","дэвтэр":"book","ажилтан":"users","шилдэг":"star","тайлан":"chart","qr":"qr","excel":"sheet","тохиргоо":"sliders"};
+const NAV_IC = {"тойм":"grid","ухаан":"checks","мэдэгдэл":"bell","зөвлөмж":"chat","шинжилгээ":"flask","тээвэр":"truck","ариун":"drop","хяналт":"clipboard","ядаргаа":"battery","нойр":"moon","ус":"drop","аюул":"alert","халдвар":"virus","хуваарь":"calendar","дэвтэр":"book","ажилтан":"users","шилдэг":"star","тайлан":"chart","qr":"qr","excel":"sheet","баг":"chat","тохиргоо":"sliders"};
 function shellRole(u){ return u?.role==="supervisor"?"supervisor":u?.role==="manager"?"manager":"hygiene"; }
 function shell(active, inner){
   const u = me(); const role = shellRole(u);
@@ -1775,7 +1776,7 @@ function shell(active, inner){
     <aside class="side">
       <div class="sbrand"><span class="slogo"><img src="/logo.png" alt="Ерөө говь ХХК"/></span><h1>${title}<small>ЭАХС</small></h1></div>
       <nav class="navs" aria-label="Цэс">
-      ${NAV[role].map(([k,l])=>{ const n = k==="мэдэгдэл" ? unreadCount() : k==="аюул" && role!=="supervisor" ? list("hazards").map(normHazard).filter(hzOverdue).length : k==="ядаргаа" && role==="supervisor" ? fatIntPending(u).length : k==="хяналт" ? svOpenFixCount(u) : 0;
+      ${NAV[role].map(([k,l])=>{ const n = k==="мэдэгдэл" ? unreadCount() : k==="аюул" && role!=="supervisor" ? list("hazards").map(normHazard).filter(hzOverdue).length : k==="ядаргаа" && role==="supervisor" ? fatIntPending(u).length : k==="хяналт" ? svOpenFixCount(u) : k==="баг" ? bugNewCount() : 0;
         return `<button class="navb ${active===k?"on":""}" data-nav="${k}" ${active===k?'aria-current="page"':""}>${ic(NAV_IC[k])}<span>${esc(l)}</span>${n?`<em class="nbadge ${k==="аюул"||k==="ядаргаа"||k==="хяналт"?"od":""}" aria-label="${n}">${n>99?"99+":n}</em>`:""}</button>`; }).join("")}
       <button class="navb out" data-nav="гарах">${ic("logout")}<span>Гарах</span></button>
       </nav>
@@ -1790,7 +1791,7 @@ function bindNav(app, extra){
     if(nav){
       const r = me()?.role;
       const home = r==="supervisor"?supervisorHome:r==="manager"?managerHome:hygieneHome;
-      ({"тойм": home, "ухаан":uhaanForm, "ариун":hygListPage, "ядаргаа":fatigueListPage, "нойр":sleepListPage, "ус":waterReportPage, "аюул":hazardListPage, "халдвар":infectListPage,
+      ({"тойм": home, "ухаан":(r==="hygiene"||r==="manager")?uhaanListPage:uhaanForm, "баг":bugListPage, "ариун":hygListPage, "ядаргаа":fatigueListPage, "нойр":sleepListPage, "ус":waterReportPage, "аюул":hazardListPage, "халдвар":infectListPage,
         "хуваарь":rosterPage, "дэвтэр":bookPage, "ажилтан":usersPage, "excel":reportPage, "тохиргоо":settingsPage, "гарах":landing,
         "мэдэгдэл":notifPage, "зөвлөмж":()=>{ ADV_DRAFT = {key:null, add:[], del:{}}; advicePage(); }, "шинжилгээ":()=>labPage(), "тээвэр":vehicleListPage, "тайлан":reportsPage, "qr":qrPage, "хяналт":svListPage, "шилдэг":bestPage}[nav]||(()=>{}))();
       window.scrollTo(0,0);
@@ -1818,19 +1819,21 @@ function stU(x){
 function supervisorHome(){
   const u = requireRole("supervisor"); if(!u) return;
   view(supervisorHome, true);
-  const l = list("uhaan").filter(x=>albaN(x.alba)===albaN(u.alba)).sort(byNew);
+  const lAll = list("uhaan").filter(x=>albaN(x.alba)===albaN(u.alba)).sort(byNew);
+  const l = uhaanApplyFilter(lAll);
   const aw = hbPeople().filter(w=>w.sap!==u.sap && albaN(w.alba)===albaN(u.alba)).sort((a,b)=>a.name.localeCompare(b.name));
   const app = mount(shell("тойм", `
     ${phead("УХААН шалгах", `${esc(albaN(u.alba))} · Өнөөдөр: ${today()}`)}
     ${bestCardHtml(3)}
     ${waterCard(u)}
     ${hygDueCard(u.alba)}
-    <div class="card"><div class="ctitle">${ic("checks")}<h3>УХААН — ${esc(albaN(u.alba))}</h3></div>${tbl(["Огноо","Нэр","Байршил","Ажил","Төлөв",""], l.map(x=>`<tr data-u="${esc(x.id)}" class="click"><td>${esc(x.date)}</td><td>${esc(x.name)}</td><td class="nowrap">${esc(locTxt(x))}</td><td>${esc(x.job||"")}</td><td>${stU(x)}</td><td class="nowrap"><button class="btn sm" data-u="${esc(x.id)}">Нээх</button> <button class="btn sm warn" data-udel="${esc(x.id)}" aria-label="Устгах" title="Устгах">${ic("trash","sm")}</button></td></tr>`), "УХААН бүртгэл алга")}</div>
+    <div class="card"><div class="ctitle">${ic("checks")}<h3>УХААН — ${esc(albaN(u.alba))}</h3><span class="muted">${l.length} / ${lAll.length}</span></div>${uhaanFilterHtml()}${tbl(["Огноо","Нэр","Байршил","Ажил","Төлөв",""], l.map(x=>`<tr data-u="${esc(x.id)}" class="click"><td>${esc(x.date)}</td><td>${esc(x.name)}</td><td class="nowrap">${esc(locTxt(x))}</td><td>${esc(x.job||"")}</td><td>${stU(x)}</td><td class="nowrap"><button class="btn sm" data-u="${esc(x.id)}">Нээх</button> <button class="btn sm warn" data-udel="${esc(x.id)}" aria-label="Устгах" title="Устгах">${ic("trash","sm")}</button></td></tr>`), lAll.length?"Сонгосон хугацаанд УХААН бүртгэл алга":"УХААН бүртгэл алга")}</div>
     ${healthCard(u.alba)}
     ${labAlertCard(true)}
     <div class="card" id="svstaff"><div class="ctitle">${ic("users")}<h3>Албаны ажилтнууд (${aw.length})</h3></div>
       ${tbl(["Ажилтан","SAP","Албан тушаал","Цагаан дэвтэр"], aw.map(w=>`<tr class="click" data-wp="${esc(w.sap)}"><td>${wpLink(w)}</td><td>${esc(w.sap)}</td><td>${esc(w.job||"")}</td><td>${esc(w.bookExp||"—")} ${expBadge(w.bookExp,w)}</td></tr>`), "Албанд ажилтан бүртгэгдээгүй")}</div>`));
   app.addEventListener("click", e=>{ const d=e.target.closest("[data-udel]"); if(d){ e.preventDefault(); e.stopImmediatePropagation(); if(delUhaan(d.dataset.udel)) supervisorHome(); } }, true);
+  bindUhaanFilter(app, supervisorHome);
   bindNav(app, e=>{ const b=e.target.closest("[data-open-hyg]"); if(b) hygEdit(today(), u.alba);
     const lo=e.target.closest("[data-labo]"); if(lo){ labPage(null, lo.dataset.labo); window.scrollTo(0,0); } });
   ensureHealthNotifs(u);
@@ -1842,6 +1845,65 @@ function delUhaan(id){
   if(!canDelUhaan(u,x)) return false;
   if(!confirm(`${x.name||x.sap||""} — ${x.date||""} өдрийн УХААН хуудсыг устгах уу? Энэ үйлдлийг буцаах боломжгүй.`)) return false;
   write({["uhaan/"+id]: null}); toast("УХААН хуудас устлаа"); return true;
+}
+/* v38: УХААН жагсаалтын огнооны шүүлт — нэг өдөр (анхдагч: өнөөдөр) / хугацаа / бүгд */
+let UF = {mode:"day", day:"", from:"", to:"", kind:"", alba:""};
+function ufDay(){ return UF.day || today(); }
+function uhaanApplyFilter(arr){
+  return arr.filter(x=>{
+    const d = x.date||"";
+    if(UF.mode==="day" && d!==ufDay()) return false;
+    if(UF.mode==="range" && ((UF.from && d<UF.from) || (UF.to && d>UF.to))) return false;
+    return true;
+  });
+}
+function uhaanFilterHtml(extra){
+  const m = UF.mode;
+  return `<div class="ufilt noprint" id="ufilt">
+    <div class="seg" role="group" aria-label="Огнооны шүүлт">
+      <button type="button" class="${m==="day"?"on":""}" data-ufm="day">Өдрөөр</button>
+      <button type="button" class="${m==="range"?"on":""}" data-ufm="range">Хугацаагаар</button>
+      <button type="button" class="${m==="all"?"on":""}" data-ufm="all">Бүгд</button></div>
+    ${m==="day"?`<div class="frow"><button type="button" class="btn ghost sm" id="ufprev" aria-label="Өмнөх өдөр">‹</button>
+      <label class="fdate">Өдөр <input type="date" id="ufday" value="${esc(ufDay())}"/></label>
+      <button type="button" class="btn ghost sm" id="ufnext" aria-label="Дараагийн өдөр">›</button>
+      <button type="button" class="btn ghost sm" id="uftoday">Өнөөдөр</button></div>`:""}
+    ${m==="range"?`<div class="frow"><label class="fdate">Эхлэх <input type="date" id="uffrom" value="${esc(UF.from)}"/></label>
+      <label class="fdate">Дуусах <input type="date" id="ufto" value="${esc(UF.to)}"/></label>
+      <button type="button" class="btn ghost sm" id="ufclr">Цэвэрлэх</button></div>`:""}
+    ${extra||""}</div>`;
+}
+function bindUhaanFilter(app, rerender){
+  const go = ()=>{ rerender(); };
+  app.querySelectorAll("[data-ufm]").forEach(b=> b.onclick = ()=>{ UF.mode=b.dataset.ufm; if(UF.mode==="day" && !UF.day) UF.day=today(); go(); });
+  const d=$("#ufday"); if(d) d.onchange = ()=>{ UF.day = d.value || today(); go(); };
+  const sh = n=>()=>{ UF.day = addDays(n, ufDay()); go(); };
+  if($("#ufprev")) $("#ufprev").onclick = sh(-1);
+  if($("#ufnext")) $("#ufnext").onclick = sh(1);
+  if($("#uftoday")) $("#uftoday").onclick = ()=>{ UF.day = today(); go(); };
+  if($("#uffrom")) $("#uffrom").onchange = ()=>{ UF.from = $("#uffrom").value; go(); };
+  if($("#ufto")) $("#ufto").onchange = ()=>{ UF.to = $("#ufto").value; go(); };
+  if($("#ufclr")) $("#ufclr").onclick = ()=>{ UF.from = UF.to = ""; go(); };
+  if($("#ufkind")) $("#ufkind").onchange = ()=>{ UF.kind = $("#ufkind").value; go(); };
+  if($("#ufalba")) $("#ufalba").onchange = ()=>{ UF.alba = $("#ufalba").value; go(); };
+}
+/* v38: эрүүл ахуйч + менежер — бүх албаны (ажилтан + ахлах) УХААН хуудас, харах (дэлгэрэнгүй), эрүүл ахуйч устгана */
+function uhaanListPage(){
+  const u = requireRole("hygiene","manager"); if(!u) return;
+  view(uhaanListPage, true);
+  const all = list("uhaan").sort(byNew);
+  const f = uhaanApplyFilter(all).filter(x=> (!UF.kind || (UF.kind==="sup"?uhaanIsSupervisor(x):!uhaanIsSupervisor(x))) && (!UF.alba || albaN(x.alba)===UF.alba));
+  const dayAll = UF.mode==="day" ? all.filter(x=>x.date===ufDay()) : f;
+  const stop = f.filter(x=>x.stop).length, pend = f.filter(x=>x.status==="huleegdej").length;
+  const extra = `<div class="frow"><select id="ufkind" aria-label="Төрөл"><option value="">Ажилтан + ахлах</option><option value="w" ${UF.kind==="w"?"selected":""}>Зөвхөн ажилтан</option><option value="sup" ${UF.kind==="sup"?"selected":""}>Зөвхөн ахлах</option></select>
+    <select id="ufalba" aria-label="Алба"><option value="">Бүх алба</option>${["Бар","Оффис"].map(a=>`<option value="${a}" ${UF.alba===a?"selected":""}>${a}</option>`).join("")}</select></div>`;
+  const app = mount(shell("ухаан", `${phead("УХААН хуудас", UF.mode==="day"?`Өдөр: ${esc(ufDay())}${ufDay()===today()?" (өнөөдөр)":""}`:UF.mode==="range"?"Сонгосон хугацаа":"Бүх огноо")}
+    <div class="card">${uhaanFilterHtml(extra)}
+      <p class="muted" id="ufcnt">${f.length} бүртгэл${UF.mode==="day"?` · өдрийн нийт ${dayAll.length}`:""} · ${all.length} нийт${pend?` · хүлээгдэж байгаа ${pend}`:""}${stop?` · <b class="bad">зогсоох нөхцөлтэй ${stop}</b>`:""}</p></div>
+    <div class="card">${tbl(["Огноо","Нэр","SAP","Төрөл","Алба","Байршил","Ажил","Төлөв",""], f.map(x=>`<tr data-u="${esc(x.id)}" class="click"><td>${esc(x.date)}<small class="muted"> ${esc(String(x.time||"").replace(x.date||"","").replace(/^[\s,]+/,"").slice(0,22))}</small></td><td>${esc(x.name)}</td><td>${esc(x.sap)}</td><td>${uhaanIsSupervisor(x)?'<span class="badge b-wait">Ахлах</span>':'<span class="badge b-new">Ажилтан</span>'}</td><td>${esc(albaN(x.alba))}</td><td class="nowrap">${esc(locTxt(x))}</td><td>${esc(x.job||"")}</td><td>${stU(x)}</td><td class="nowrap"><button class="btn sm" data-u="${esc(x.id)}">Нээх</button>${canDelUhaan(u,x)?` <button class="btn sm warn" data-udel="${esc(x.id)}" aria-label="Устгах" title="Устгах">${ic("trash","sm")}</button>`:""}</td></tr>`), all.length?"Сонгосон шүүлтэд УХААН бүртгэл алга":"УХААН бүртгэл алга")}</div>`));
+  app.addEventListener("click", e=>{ const d=e.target.closest("[data-udel]"); if(d){ e.preventDefault(); e.stopImmediatePropagation(); if(delUhaan(d.dataset.udel)) uhaanListPage(); } }, true);
+  bindNav(app);
+  bindUhaanFilter(app, uhaanListPage);
 }
 function uhaanIsSupervisor(x){
   if(!x) return false;
@@ -1856,8 +1918,10 @@ function canApproveUhaan(u,x){
   if(u.role==="supervisor" && !uhaanIsSupervisor(x) && albaN(x.alba)===albaN(u.alba)) return true;
   return false;
 }
+let UH_RET = "";
 function viewUhaan(id){
   const x=DB.uhaan[id]; if(!x) return;
+  if(VIEW.fn===uhaanListPage) UH_RET="list"; else if(VIEW.fn===hygieneHome||VIEW.fn===managerHome||VIEW.fn===supervisorHome) UH_RET="home";
   const u = me(); const who = u?.role;
   view(()=>viewUhaan(id), false);
   const sym = v => v==="ok"?"✓":v==="na"?"—":v==="no"?"✕":"?";
@@ -1878,7 +1942,7 @@ function viewUhaan(id){
     ${canDelUhaan(u,x)?`<button class="btn warn" id="udel">${ic("trash")} Устгах</button>`:""}
     <button class="btn ghost" id="back">Буцах</button></div>
   </div></div>`);
-  const back = ()=> who==="supervisor"?supervisorHome():who==="manager"?managerHome():hygieneHome();
+  const back = ()=> who==="supervisor"?supervisorHome():UH_RET==="list"?uhaanListPage():who==="manager"?managerHome():hygieneHome();
   const ud=$("#udel"); if(ud) ud.onclick=()=>{ if(delUhaan(id)) back(); };
   $("#back").onclick=back; $("[data-hback]").onclick=back;
   const ok=$("#ok"), no=$("#no");
@@ -5387,6 +5451,56 @@ function sigPad(canvas, opts){
     dataURL(){ return empty ? "" : canvas.toDataURL("image/png"); },
     load(data){ if(!data) return; const img=new Image(); img.onload=()=>{ ctx.fillStyle="#fff"; ctx.fillRect(0,0,cssW,cssH); ctx.drawImage(img,0,0,cssW,cssH); empty=false; }; img.src=data; }
   };
+}
+
+/* ======================= v38: Алдаа, санал (api/bug.js → RTDB bugreports) — эрүүл ахуйч ======================= */
+const BUG_ST = {new:["Шинэ","b-wait"], done:["Шийдсэн","b-ok"], later:["Дараа","b-new"], rejected:["Татгалзсан","b-bad"]};
+const BUG_KIND = {bug:"Алдаа", feature:"Санал / шинэ боломж"};
+let BUGF = {st:"new", kind:""};
+const bugRows = ()=> list("bugreports").filter(x=>x && x.id).sort((a,b)=>(b.ts||0)-(a.ts||0));
+function bugNewCount(){ const u=me(); return u && u.role==="hygiene" ? bugRows().filter(x=>x.status==="new").length : 0; }
+function bugListPage(){
+  const u = requireRole("hygiene"); if(!u) return;
+  view(bugListPage, true);
+  const all = bugRows();
+  const f = all.filter(x=>(!BUGF.st || x.status===BUGF.st) && (!BUGF.kind || (BUGF.kind==="?"?!x.kind:x.kind===BUGF.kind)));
+  const cnt = s=>all.filter(x=>x.status===s).length;
+  const row = x=>{
+    const st = BUG_ST[x.status]||BUG_ST.new, fw = x.fwd||"";
+    const errs = (x.errors||[]).map(e=>`<li><code>${esc(e.message||"")}</code> <span class="muted sm">${esc(e.source||"")}${e.line?":"+e.line:""}</span></li>`).join("");
+    return `<article class="card bugitem" data-bugid="${esc(x.id)}">
+      <div class="row-gap"><span class="badge ${st[1]}">${st[0]}</span>${x.kind?`<span class="badge b-new">${esc(BUG_KIND[x.kind]||x.kind)}</span>`:""}
+        <span class="muted sm">${esc(x.at||"")} · ${esc(roleName(x.role)||x.role||"—")}${x.sap?" · SAP "+esc(x.sap):""}</span></div>
+      <p class="bugdesc">${esc(x.desc||"")}</p>
+      <p class="muted sm">Хуудас: ${esc(x.view||"—")}${x.nav?" · "+esc(x.nav):""} · ${esc(x.appVersion||"")} · webhook: ${esc(fw==="ok"?"илгээсэн":fw==="pending"?"хүлээгдэж":fw==="none"?"тохируулаагүй":fw||"—")}</p>
+      ${errs?`<details><summary class="muted sm">JS алдаа (${(x.errors||[]).length})</summary><ul>${errs}</ul></details>`:""}
+      ${x.hasShot?`<div><button type="button" class="btn ghost sm" data-bugshot="${esc(x.id)}">${ic("image","sm")} Дэлгэцийн зураг</button><div class="bugshot" id="bs-${esc(x.id)}"></div></div>`:""}
+      <div class="row-gap noprint">
+        <select data-bugkind="${esc(x.id)}" aria-label="Төрөл"><option value="">Төрөл…</option>${Object.entries(BUG_KIND).map(([k,l])=>`<option value="${k}" ${x.kind===k?"selected":""}>${l}</option>`).join("")}</select>
+        ${Object.entries(BUG_ST).filter(([k])=>k!==x.status).map(([k,[l]])=>`<button class="btn sm ghost" data-bugst="${esc(x.id)}" data-v="${k}">${l}</button>`).join("")}
+        <button class="btn sm warn" data-bugdel="${esc(x.id)}" aria-label="Устгах" title="Устгах">${ic("trash","sm")}</button></div>
+    </article>`;
+  };
+  const app = mount(shell("баг", `${phead("Алдаа, санал", "«Алдаа мэдээлэх» товчоор ирсэн мэдээлэл — бот ажиллаагүй үед ч энд хадгалагдана")}
+    <div class="card filters noprint"><div class="frow">
+      <select id="bgst" aria-label="Төлөв"><option value="" ${!BUGF.st?"selected":""}>Бүх төлөв (${all.length})</option>${Object.entries(BUG_ST).map(([k,[l]])=>`<option value="${k}" ${BUGF.st===k?"selected":""}>${l} (${cnt(k)})</option>`).join("")}</select>
+      <select id="bgk" aria-label="Төрөл"><option value="">Бүх төрөл</option>${Object.entries(BUG_KIND).map(([k,l])=>`<option value="${k}" ${BUGF.kind===k?"selected":""}>${l}</option>`).join("")}<option value="?" ${BUGF.kind==="?"?"selected":""}>Ангилаагүй</option></select></div></div>
+    ${f.map(row).join("") || `<div class="card">${emptyState("Мэдээлэл алга","Шинэ мэдээлэл ирэхэд энд харагдана")}</div>`}`));
+  bindNav(app, async e=>{
+    const sh=e.target.closest("[data-bugshot]");
+    if(sh && _fb){
+      const box=$("#bs-"+CSS.escape(sh.dataset.bugshot)); if(!box || box.dataset.l) return; box.dataset.l="1"; box.textContent="…";
+      try{ const v=(await _fb.ref(ROOT+"/bugimg/"+sh.dataset.bugshot).once("value")).val(); box.innerHTML = v?`<img src="${esc(v)}" alt="Дэлгэцийн зураг" style="max-width:100%;border-radius:10px;margin-top:8px"/>`:"Зураг алга"; }catch(_){ box.textContent="Зураг уншиж чадсангүй"; }
+      return;
+    }
+    const st=e.target.closest("[data-bugst]");
+    if(st){ write({["bugreports/"+st.dataset.bugst+"/status"]: st.dataset.v}); toast("Төлөв шинэчиллээ"); bugListPage(); return; }
+    const d=e.target.closest("[data-bugdel]");
+    if(d && confirm("Энэ мэдээллийг устгах уу?")){ write({["bugreports/"+d.dataset.bugdel]:null, ["bugimg/"+d.dataset.bugdel]:null}); toast("Устгалаа"); bugListPage(); }
+  });
+  $("#bgst").onchange = ()=>{ BUGF.st=$("#bgst").value; bugListPage(); };
+  $("#bgk").onchange = ()=>{ BUGF.kind=$("#bgk").value; bugListPage(); };
+  $$("[data-bugkind]").forEach(s=> s.onchange = ()=>{ if(s.value){ write({["bugreports/"+s.dataset.bugkind+"/kind"]: s.value}); toast("Хадгаллаа"); } });
 }
 
 /* ======================= v30: Шилдэг ажилтан ======================= */
