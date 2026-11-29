@@ -4,7 +4,7 @@
  * офлайн үед localStorage дээр хадгалж, "pending" дараалалд үлдээгээд холбогдмогц илгээнэ.
  */
 /* ---------- Алдаа барих (v13: «Алдаа мэдээлэх»-д хавсаргана) — хамгийн эхэнд, ачаалах үеийн алдааг ч барина ---------- */
-const APP_VER = "v38 · 2026-11-27";
+const APP_VER = "v39 · 2026-11-29";
 const BUG_ERRS = [];   // сүүлийн 10 JS алдаа (ring buffer)
 const bugScrub = s => String(s==null?"":s)
   .replace(/\b(pass(?:word)?|pwd|pin|token|secret|api[_-]?key|key|auth|sig|signature|code|access_token|id_token)=([^&\s"'<>]+)/gi, "$1=[redacted]")
@@ -89,7 +89,7 @@ const EMU = (typeof window!=="undefined" && window.EAHS_EMU) || null;
 const EMU_NO_SW = !!(typeof window!=="undefined" && window.EAHS_NO_SW);
 const FB_CONFIG = EMU ? {...firebaseConfig, ...(EMU.config||{})} : firebaseConfig;
 const ROOT = "eahs/v2";
-const COLS = ["users","settings","uhaan","fatigue","hazards","infect","roster","hygcheck","notifs","svcheck","renew","advice","adviceIdx","adviceTo","adviceAck","wbfiles","labcerts","sleep","water","vehicles","best","bestseen","fatint"];
+const COLS = ["users","settings","uhaan","fatigue","hazards","infect","roster","hygcheck","notifs","svcheck","renew","advice","adviceIdx","adviceTo","adviceAck","wbfiles","sleep","water","vehicles","best","bestseen","fatint"];
 /* Нэвтрэлт: Firebase Auth (имэйл/нууц үг) — SAP → «<sap>@eahs.local» (нууц үг шинэчилбэл «<sap>+N@eahs.local») */
 const AUTH_DOMAIN = "eahs.local";
 const authSapOk = sap => /^[A-Za-z0-9_-]{2,40}$/.test(String(sap||""));
@@ -181,7 +181,6 @@ const ICONS = {
   bug:'<path d="m8 2 1.9 1.9M16 2l-1.9 1.9"/><path d="M9 7.1V6a3 3 0 0 1 6 0v1.1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6z"/><path d="M12 20v-9M6 13H2M22 13h-4M6.5 9 3 7M17.5 9 21 7M6.5 17 3 19M17.5 17 21 19"/>',
   upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/>',
   eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-  flask:'<path d="M9 3h6M10 3v6.5L4.5 19a2 2 0 0 0 1.7 3h12a2 2 0 0 0 1.7-3L14 9.5V3"/><path d="M8.5 14h7"/>',
   truck:'<path d="M1 7h13v10H1z"/><path d="M14 10h4l3 3v4h-7V10z"/><circle cx="5.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
   star:'<path d="M12 2.5 14.9 9l7.1.6-5.4 4.6 1.6 7-6.2-3.6L6 21.2l1.6-7L2 9.6 9.1 9z"/>'
 };
@@ -205,7 +204,6 @@ const DB = {};
 COLS.forEach(c=> DB[c] = lsGet(LS+c, {}) || {});
 let PHOTOS = lsGet(LS+"photos", {}) || {};
 let FILES = lsGet(LS+"wbdata", {}) || {};   // цагаан дэвтрийн файлын агуулга (base64) — жагсаалтаас тусдаа, хэрэгтэй үед татна
-let LABFILES = lsGet(LS+"labdata", {}) || {}; // бүтээгдэхүүний шинжилгээний бичгийн файл
 let ADVIMG = lsGet(LS+"advimg", {}) || {};    // зөвлөмжийн зураг: {"<adviceId>/<imgId>": dataURL} — хэрэгтэй үед татна
 let PENDING = lsGet(LS+"pending", []) || [];
 let REJECTED = lsGet(LS+"rejected", []) || [];
@@ -232,10 +230,6 @@ function applyLocal(p, v){
     if(rest.length) { if(v==null) delete FILES[rest[0]]; else FILES[rest[0]] = v; }
     return;
   }
-  if(col==="labdata"){
-    if(rest.length) { if(v==null) delete LABFILES[rest[0]]; else LABFILES[rest[0]] = v; }
-    return;
-  }
   if(col==="advimg"){   // advimg/{adviceId}[/{imgId}]
     if(rest.length===1 && v==null){ Object.keys(ADVIMG).forEach(k=>{ if(k.startsWith(rest[0]+"/")) delete ADVIMG[k]; }); }
     else if(rest.length>=2){ const k = rest[0]+"/"+rest[1]; if(v==null) delete ADVIMG[k]; else ADVIMG[k] = v; }
@@ -246,12 +240,12 @@ function applyLocal(p, v){
   else setPath(DB[col], rest.join("/"), v);
 }
 function persist(cols){
-  cols.forEach(c=>{ if(c==="photos") lsSet(LS+"photos", PHOTOS); else if(c==="wbdata"){ if(!_fb) lsSet(LS+"wbdata", FILES); } else if(c==="labdata"){ if(!_fb) lsSet(LS+"labdata", LABFILES); } else if(c==="advimg"){ if(!_fb) lsSet(LS+"advimg", ADVIMG); } else if(DB[c]) lsSet(LS+c, DB[c]); });
+  cols.forEach(c=>{ if(c==="photos") lsSet(LS+"photos", PHOTOS); else if(c==="wbdata"){ if(!_fb) lsSet(LS+"wbdata", FILES); } else if(c==="advimg"){ if(!_fb) lsSet(LS+"advimg", ADVIMG); } else if(DB[c]) lsSet(LS+c, DB[c]); });
 }
 function persistPending(){
   if(!lsSet(LS+"pending", PENDING)){
     // зураггүйгээр ч гэсэн хадгалж үзнэ
-    lsSet(LS+"pending", PENDING.filter(e=>!e.p.startsWith("photos/") && !e.p.startsWith("wbdata/") && !e.p.startsWith("labdata/") && !e.p.startsWith("advimg/")));
+    lsSet(LS+"pending", PENDING.filter(e=>!e.p.startsWith("photos/") && !e.p.startsWith("wbdata/") && !e.p.startsWith("advimg/")));
   }
 }
 /* updates: { "users/123": {...}, "hygcheck/id/rows/r1": {...}, "roster/x": null } */
@@ -408,7 +402,7 @@ const OWN_COLS = ["uhaan","fatigue","infect","sleep","water"];
 function syncPlan(role){
   if(role==="hygiene") return [...COLS, "bugreports"];
   if(role==="manager") return COLS;
-  if(role==="supervisor") return ["users","settings","uhaan","fatigue","hazards","roster","hygcheck","notifs","svcheck","renew","wbfiles","labcerts","water","best","fatint"];
+  if(role==="supervisor") return ["users","settings","uhaan","fatigue","hazards","roster","hygcheck","notifs","svcheck","renew","wbfiles","water","best","fatint"];
   return ["users","settings","roster","hygcheck",...OWN_COLS,"adviceIdx","adviceTo","adviceAck","best","bestseen"];
 }
 function startSync(role, sap){
@@ -449,7 +443,7 @@ function syncWorkerAdvice(k){
 /* Өөр хэрэглэгч нэвтэрвэл өмнөх хэрэглэгчийн кэшийг цэвэрлэнэ (хүлээгдэж буй бичлэг үлдэнэ) */
 function claimCache(sap){
   const owner = lsGet(LS+"owner", null);
-  if(owner && owner!==sap){ COLS.forEach(c=>{ DB[c] = {}; }); PHOTOS = {}; FILES = {}; LABFILES = {}; ADVIMG = {}; persist([...COLS, "photos"]); lsSet(LS+"wbdata", {}); lsSet(LS+"labdata", {}); lsSet(LS+"advimg", {}); }
+  if(owner && owner!==sap){ COLS.forEach(c=>{ DB[c] = {}; }); PHOTOS = {}; FILES = {}; ADVIMG = {}; persist([...COLS, "photos"]); lsSet(LS+"wbdata", {}); lsSet(LS+"advimg", {}); }
   lsSet(LS+"owner", sap);
 }
 let _loggingIn = false;
@@ -674,7 +668,7 @@ function apkOffer(){
     </div>`;
 }
 function landing(){
-  closeModal("advlb"); closeModal("advmodal"); closeModal("bestmodal"); closeModal("wbbox"); closeModal("labbox"); closeModal("bugmodal"); ADV_DISMISSED = false; BEST_POP_DISMISSED = false; UF = {mode:"day", day:"", from:"", to:"", kind:"", alba:""}; ADV_DRAFT = {key:null, add:[], del:{}}; BUG_DRAFT = {text:"", img:null};
+  closeModal("advlb"); closeModal("advmodal"); closeModal("bestmodal"); closeModal("wbbox"); closeModal("bugmodal"); ADV_DISMISSED = false; BEST_POP_DISMISSED = false; UF = {mode:"day", day:"", from:"", to:"", kind:"", alba:""}; ADV_DRAFT = {key:null, add:[], del:{}}; BUG_DRAFT = {text:"", img:null};
   setSession(null); signOutCloud(); view(landing, false);
   const app = mount(`
     <div class="land">
@@ -833,41 +827,6 @@ function ensureHealthNotifs(u){
   write(upd);
 }
 
-/* ---------- Бүтээгдэхүүний шинжилгээний бичиг: төлөв / мэдэгдэл ---------- */
-let LABF = "";   // шүүлтүүр: "" | exp | soon | ok | file
-let LABQ = "";
-const labList = ()=> list("labcerts").filter(c=>c && c.id);
-function labAlerts(){
-  return labList().map(c=>{ const st=hState(c.exp); return {c, st, left: c.exp?daysBetween(today(), c.exp):9999}; })
-    .filter(a=>a.st==="soon" || a.st==="exp").sort((a,b)=>a.left-b.left || String(a.c.name||"").localeCompare(String(b.c.name||"")));
-}
-function labAlertCard(ro){
-  const al = labAlerts(); const ex = al.filter(a=>a.st==="exp").length, so = al.length-ex;
-  return `<div class="card" id="labcard"><div class="ctitle">${ic("flask")}<h3>Бүтээгдэхүүний шинжилгээ — анхаарах</h3>
-      <span class="row-gap hbsum"><span class="badge b-bad">Дууссан: ${ex}</span><span class="badge b-wait">Дуусах дөхсөн: ${so}</span>
-      ${ro?"":`<button type="button" class="btn ghost sm" data-nav="шинжилгээ" style="margin-left:auto">Бүгд ${ic("chev","sm")}</button>`}</span></div>
-    ${al.length ? tbl(["Бүтээгдэхүүн","Бичгийн №","Дуусах","Үлдсэн","Төлөв"], al.map(a=>`<tr class="click" data-labo="${esc(a.c.id)}"><td><b>${esc(a.c.name||"")}</b></td><td>${esc(a.c.certNo||"—")}</td><td class="nowrap">${esc(a.c.exp||"—")}</td><td class="nowrap">${esc(hLeftTxt(a.c.exp))}</td><td>${hBadge(a.c.exp)}</td></tr>`))
-      : `<p class="muted">${ic("check","sm")} Шинжилгээний бичгүүдийн хугацаа хүчинтэй (${H_SOON}-аас дээш хоног) эсвэл бүртгэл алга.</p>`}
-  </div>`;
-}
-let _labGenKey = "";
-function ensureLabNotifs(u){
-  if(!u || u.role!=="hygiene") return;
-  if(_fb && !(SYNCED.has("notifs") && SYNCED.has("labcerts"))) return;
-  const ts = Date.now(), upd = {};
-  labAlerts().forEach(a=>{
-    const id = keyOf(`lab_${a.c.id}_${a.c.exp}_${a.st}`);
-    if((DB.notifs||{})[id]) return;
-    upd["notifs/"+id] = {id, type:"lab", level: a.st==="exp" ? "lexp" : "lsoon", ts,
-      title: `Шинжилгээ ${a.st==="exp" ? "дууссан" : "дуусах дөхсөн"}: ${a.c.name||""}`.slice(0,200),
-      body: `Бичиг № ${a.c.certNo||"—"} · дуусах: ${a.c.exp} (${hLeftTxt(a.c.exp)})`.slice(0,300),
-      ref: a.c.id, by: "Систем", bySap: u.sap};
-  });
-  const key = Object.keys(upd).sort().join(",");
-  if(!key || key===_labGenKey) return;
-  _labGenKey = key;
-  write(upd);
-}
 
 function workerHome(){
   const u = me(); if(!u) return landing();
@@ -1763,11 +1722,11 @@ function fileToData(f){
 
 /* ======================= САМБАРЫН БҮРХҮҮЛ ======================= */
 const NAV = {
-  hygiene: [["тойм","Тойм"],["ухаан","УХААН"],["мэдэгдэл","Мэдэгдэл"],["зөвлөмж","Зөвлөмж"],["шинжилгээ","Шинжилгээ"],["тээвэр","Тээвэр"],["ариун","Ариун цэвэр"],["хяналт","Ахлахын хяналт"],["ядаргаа","Ядаргаа"],["нойр","Нойр"],["ус","Ус"],["аюул","Аюул"],["халдвар","Халдвар"],["хуваарь","Хуваарь"],["дэвтэр","Цагаан дэвтэр"],["ажилтан","Ажилтнууд"],["шилдэг","Шилдэг"],["тайлан","Тайлан, график"],["qr","QR код"],["excel","Excel"],["баг","Алдаа, санал"],["тохиргоо","Тохиргоо"]],
-  manager: [["тойм","Тойм"],["ухаан","УХААН"],["мэдэгдэл","Мэдэгдэл"],["зөвлөмж","Зөвлөмж"],["шинжилгээ","Шинжилгээ"],["тээвэр","Тээвэр"],["ариун","Ариун цэвэр"],["хяналт","Ахлахын хяналт"],["ядаргаа","Ядаргаа"],["нойр","Нойр"],["ус","Ус"],["аюул","Аюул"],["халдвар","Халдвар"],["хуваарь","Хуваарь"],["дэвтэр","Цагаан дэвтэр"],["ажилтан","Ажилтнууд"],["шилдэг","Шилдэг"],["тайлан","Тайлан, график"],["qr","QR код"],["excel","Excel"],["тохиргоо","Тохиргоо"]],
-  supervisor: [["тойм","УХААН шалгах"],["ухаан","УХААН бөглөх"],["мэдэгдэл","Мэдэгдэл"],["шинжилгээ","Шинжилгээ"],["ариун","Ариун цэвэр"],["хяналт","Хяналтын хуудас"],["ядаргаа","Ядаргаа"],["аюул","Аюул"],["ажилтан","Ажилтнууд"],["шилдэг","Шилдэг"],["тохиргоо","Тохиргоо"]]
+  hygiene: [["тойм","Тойм"],["ухаан","УХААН"],["мэдэгдэл","Мэдэгдэл"],["зөвлөмж","Зөвлөмж"],["тээвэр","Тээвэр"],["ариун","Ариун цэвэр"],["хяналт","Ахлахын хяналт"],["ядаргаа","Ядаргаа"],["нойр","Нойр"],["ус","Ус"],["аюул","Аюул"],["халдвар","Халдвар"],["хуваарь","Хуваарь"],["дэвтэр","Цагаан дэвтэр"],["ажилтан","Ажилтнууд"],["шилдэг","Шилдэг"],["тайлан","Тайлан, график"],["qr","QR код"],["excel","Excel"],["баг","Алдаа, санал"],["тохиргоо","Тохиргоо"]],
+  manager: [["тойм","Тойм"],["ухаан","УХААН"],["мэдэгдэл","Мэдэгдэл"],["зөвлөмж","Зөвлөмж"],["тээвэр","Тээвэр"],["ариун","Ариун цэвэр"],["хяналт","Ахлахын хяналт"],["ядаргаа","Ядаргаа"],["нойр","Нойр"],["ус","Ус"],["аюул","Аюул"],["халдвар","Халдвар"],["хуваарь","Хуваарь"],["дэвтэр","Цагаан дэвтэр"],["ажилтан","Ажилтнууд"],["шилдэг","Шилдэг"],["тайлан","Тайлан, график"],["qr","QR код"],["excel","Excel"],["тохиргоо","Тохиргоо"]],
+  supervisor: [["тойм","УХААН шалгах"],["ухаан","УХААН бөглөх"],["мэдэгдэл","Мэдэгдэл"],["ариун","Ариун цэвэр"],["хяналт","Хяналтын хуудас"],["ядаргаа","Ядаргаа"],["аюул","Аюул"],["ажилтан","Ажилтнууд"],["шилдэг","Шилдэг"],["тохиргоо","Тохиргоо"]]
 };
-const NAV_IC = {"тойм":"grid","ухаан":"checks","мэдэгдэл":"bell","зөвлөмж":"chat","шинжилгээ":"flask","тээвэр":"truck","ариун":"drop","хяналт":"clipboard","ядаргаа":"battery","нойр":"moon","ус":"drop","аюул":"alert","халдвар":"virus","хуваарь":"calendar","дэвтэр":"book","ажилтан":"users","шилдэг":"star","тайлан":"chart","qr":"qr","excel":"sheet","баг":"chat","тохиргоо":"sliders"};
+const NAV_IC = {"тойм":"grid","ухаан":"checks","мэдэгдэл":"bell","зөвлөмж":"chat","тээвэр":"truck","ариун":"drop","хяналт":"clipboard","ядаргаа":"battery","нойр":"moon","ус":"drop","аюул":"alert","халдвар":"virus","хуваарь":"calendar","дэвтэр":"book","ажилтан":"users","шилдэг":"star","тайлан":"chart","qr":"qr","excel":"sheet","баг":"chat","тохиргоо":"sliders"};
 function shellRole(u){ return u?.role==="supervisor"?"supervisor":u?.role==="manager"?"manager":"hygiene"; }
 function shell(active, inner){
   const u = me(); const role = shellRole(u);
@@ -1793,7 +1752,7 @@ function bindNav(app, extra){
       const home = r==="supervisor"?supervisorHome:r==="manager"?managerHome:hygieneHome;
       ({"тойм": home, "ухаан":(r==="hygiene"||r==="manager")?uhaanListPage:uhaanForm, "баг":bugListPage, "ариун":hygListPage, "ядаргаа":fatigueListPage, "нойр":sleepListPage, "ус":waterReportPage, "аюул":hazardListPage, "халдвар":infectListPage,
         "хуваарь":rosterPage, "дэвтэр":bookPage, "ажилтан":usersPage, "excel":reportPage, "тохиргоо":settingsPage, "гарах":landing,
-        "мэдэгдэл":notifPage, "зөвлөмж":()=>{ ADV_DRAFT = {key:null, add:[], del:{}}; advicePage(); }, "шинжилгээ":()=>labPage(), "тээвэр":vehicleListPage, "тайлан":reportsPage, "qr":qrPage, "хяналт":svListPage, "шилдэг":bestPage}[nav]||(()=>{}))();
+        "мэдэгдэл":notifPage, "зөвлөмж":()=>{ ADV_DRAFT = {key:null, add:[], del:{}}; advicePage(); }, "тээвэр":vehicleListPage, "тайлан":reportsPage, "qr":qrPage, "хяналт":svListPage, "шилдэг":bestPage}[nav]||(()=>{}))();
       window.scrollTo(0,0);
       return;
     }
@@ -1829,13 +1788,12 @@ function supervisorHome(){
     ${hygDueCard(u.alba)}
     <div class="card"><div class="ctitle">${ic("checks")}<h3>УХААН — ${esc(albaN(u.alba))}</h3><span class="muted">${l.length} / ${lAll.length}</span></div>${uhaanFilterHtml()}${tbl(["Огноо","Нэр","Байршил","Ажил","Төлөв",""], l.map(x=>`<tr data-u="${esc(x.id)}" class="click"><td>${esc(x.date)}</td><td>${esc(x.name)}</td><td class="nowrap">${esc(locTxt(x))}</td><td>${esc(x.job||"")}</td><td>${stU(x)}</td><td class="nowrap"><button class="btn sm" data-u="${esc(x.id)}">Нээх</button> <button class="btn sm warn" data-udel="${esc(x.id)}" aria-label="Устгах" title="Устгах">${ic("trash","sm")}</button></td></tr>`), lAll.length?"Сонгосон хугацаанд УХААН бүртгэл алга":"УХААН бүртгэл алга")}</div>
     ${healthCard(u.alba)}
-    ${labAlertCard(true)}
     <div class="card" id="svstaff"><div class="ctitle">${ic("users")}<h3>Албаны ажилтнууд (${aw.length})</h3></div>
       ${tbl(["Ажилтан","SAP","Албан тушаал","Цагаан дэвтэр"], aw.map(w=>`<tr class="click" data-wp="${esc(w.sap)}"><td>${wpLink(w)}</td><td>${esc(w.sap)}</td><td>${esc(w.job||"")}</td><td>${esc(w.bookExp||"—")} ${expBadge(w.bookExp,w)}</td></tr>`), "Албанд ажилтан бүртгэгдээгүй")}</div>`));
   app.addEventListener("click", e=>{ const d=e.target.closest("[data-udel]"); if(d){ e.preventDefault(); e.stopImmediatePropagation(); if(delUhaan(d.dataset.udel)) supervisorHome(); } }, true);
   bindUhaanFilter(app, supervisorHome);
   bindNav(app, e=>{ const b=e.target.closest("[data-open-hyg]"); if(b) hygEdit(today(), u.alba);
-    const lo=e.target.closest("[data-labo]"); if(lo){ labPage(null, lo.dataset.labo); window.scrollTo(0,0); } });
+    });
   ensureHealthNotifs(u);
   loadBestImgs();
 }
@@ -1970,13 +1928,11 @@ function hygieneHome(asMgr){
   const infPend=inf.filter(x=>(!x.verdict||x.verdict==="huleegdej")).length;
   const infBlock=inf.filter(x=>x.verdict==="ersdel" && x.date===today()).length;
   const due = hygDue(today());
-  const labs = labAlerts(); const labExp = labs.filter(a=>a.st==="exp").length, labSoon = labs.filter(a=>a.st==="soon").length;
   const uT=u.filter(x=>x.date===today()), uPend=uT.filter(x=>x.status==="huleegdej").length;
   const fHiAll=f.filter(x=>x.level==="Өндөр" && x.date>=addDays(-6)).length;
   const todo=[];
   hal.slice(0,4).forEach(a=>todo.push(`<div class="todo click" data-wp="${esc(a.w.sap)}"><span class="badge ${a.st==="exp"?"b-bad":"b-wait"}">${a.st==="exp"?"Дууссан":"Дөхсөн"}</span><div><b>${esc(a.w.name)}</b><div class="muted">${esc(HB[a.kind].l)} · ${esc(a.exp)} (${esc(hLeftTxt(a.exp))})</div></div></div>`));
   hzN.filter(hzOverdue).slice(0,3).forEach(x=>todo.push(`<div class="todo click" data-hzd="${esc(x.id)}"><span class="badge b-bad">Аюул</span><div><b>${esc(x.det||x.types?.[0]||"Аюул")}</b><div class="muted">Хугацаа хэтэрсэн · ${esc(x.area||"")}</div></div></div>`));
-  labs.slice(0,2).forEach(a=>todo.push(`<div class="todo click" data-labo="${esc(a.c.id)}"><span class="badge ${a.st==="exp"?"b-bad":"b-wait"}">Шинжилгээ</span><div><b>${esc(a.c.name||"")}</b><div class="muted">Дуусах: ${esc(a.c.exp||"—")} (${esc(hLeftTxt(a.c.exp))})</div></div></div>`));
   if(due.total>due.done) todo.push(`<div class="todo click" data-nav="ариун"><span class="badge b-wait">Ариун цэвэр</span><div><b>Өнөөдөр ${due.total-due.done} хүн бүртгэгдээгүй</b><div class="muted">${due.done}/${due.total} бүртгэсэн</div></div></div>`);
   if(infPend) todo.push(`<div class="todo click" data-nav="халдвар"><span class="badge b-wait">Халдвар</span><div><b>${infPend} асуумж шийдээгүй</b><div class="muted">өнөөдөр оруулахгүй: ${infBlock}</div></div></div>`);
   const det=(id,icn,t,n,body)=>`<details class="card ovd" id="${id}"><summary>${ic(icn)}<b>${t}</b>${n!=null?`<span class="badge b-new">${n}</span>`:""}<span class="muted ovmore">Дэлгэрэнгүй</span></summary><div class="ovbody">${body}</div></details>`;
@@ -1991,14 +1947,12 @@ function hygieneHome(asMgr){
           <div class="kpi k-org ${odz?"hot":""} click" data-nav="аюул" data-hzod id="kpi-hz"><i>${ic("alert")}</i><div>Нээлттэй аюул<b>${hzOpen}</b><span class="muted">хэтэрсэн: ${odz} · шинэ: ${neu}</span></div></div>
           <div class="kpi k-red ${hi?"hot":""} click" data-nav="ядаргаа" id="kpi-fat"><i>${ic("battery")}</i><div>Их эрсдэлтэй ядаргаа<b>${hi}</b><span class="muted">өнөөдөр · 7 хоногт: ${fHiAll}</span></div></div>
           <div class="kpi k-grn click" data-nav="ариун"><i>${ic("drop")}</i><div>Ариун цэвэр өнөөдөр<b>${due.done}/${due.total}</b><span class="muted">бүртгэсэн / бүртгэх</span></div></div>
-          <div class="kpi k-vio ${labExp?"hot":""} click" data-nav="шинжилгээ" id="kpi-lab"><i>${ic("flask")}</i><div>Бүтээгдэхүүний шинжилгээ<b>${labExp+labSoon}</b><span class="muted">дууссан: ${labExp} · дөхсөн: ${labSoon}</span></div></div>
         </div>
         <div class="card" id="todo-list"><div class="ctitle">${ic("bell")}<h3>Анхаарах зүйлс</h3><span class="muted">${todo.length}</span></div>
           ${todo.length ? todo.slice(0,8).join("") : `<p class="muted">${ic("check","sm")} Өнөөдөр анхаарах зүйл алга.</p>`}
         </div>
         ${det("ov-hyg","drop","Ариун цэврийн хяналт — алба тус бүр", null, hygDueCard(null))}
         ${det("ov-hb","book","Цагаан дэвтэр — бүх анхааруулга", hal.length, healthCard(null))}
-        ${det("ov-lab","flask","Бүтээгдэхүүний шинжилгээ — анхааруулга", labs.length, labAlertCard())}
         ${det("ov-hz","alert","Сүүлийн аюулын мэдээлэл", Math.min(6,hzN.length), `<div class="row-gap" style="justify-content:flex-end"><button class="btn ghost sm" data-nav="аюул">Бүгд ${ic("chev","sm")}</button></div>`+(hzN.slice(0,6).map(x=>`<div class="hzrow click" data-hzd="${esc(x.id)}"><div><b>${esc(x.det||x.types?.[0]||"Аюул")}</b><div class="muted">${esc(x.date)} · ${esc(x.area)}</div></div>${stH(x.status)}</div>`).join("")||emptyState("Аюулын мэдээлэл алга","Ажилтнууд мэдээлэхэд энд харагдана","alert")))}
         ${det("ov-workers","users","Ажилтнуудын тойм", ws.length, tbl(["Ажилтан","SAP","Тасаг","Ядаргаа","Цагаан дэвтэр"], ws.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(w=>{
             const last=f.find(x=>x.sap===w.sap);
@@ -2009,12 +1963,10 @@ function hygieneHome(asMgr){
   app.addEventListener("click", e=>{ if(e.target.closest("[data-hzod]")){ HZF={...HZF, st:"od"}; } }, true);
   bindNav(app, e=>{ const b=e.target.closest("[data-open-hyg]"); if(b){ if(me_.role!=="hygiene"){ toast("Зөвхөн эрүүл ахуйч засна"); return; } hygEdit(today(), b.dataset.openHyg); }
     if(e.target.closest("[data-hbjump]")){ const dd=$("#hbcard")?.closest("details"); if(dd) dd.open=true; $("#hbcard")?.scrollIntoView({behavior:"smooth", block:"start"}); return; }
-    const lo=e.target.closest("[data-labo]"); if(lo){ labPage(null, lo.dataset.labo); window.scrollTo(0,0); return; }
     const z=e.target.closest("[data-hzd]"); if(z){ hazardDetail(z.dataset.hzd); window.scrollTo(0,0); } });
   if($("#homefat")) $("#homefat").onclick = ()=>{ fatigueForm(); window.scrollTo(0,0); };
   loadBestImgs();
   ensureHealthNotifs(me_);
-  ensureLabNotifs(me_);
 }
 
 /* ======================= АЖИЛТНЫ ХУВИЙН ХУУДАС ======================= */
@@ -2809,10 +2761,6 @@ function reportsPage(){
   const hCnt = kind=> ["ok","soon","exp","none"].map(st=>({k:H_ST[st][0], v:hp.filter(w=>!hasWbNote(w) && hState(w[HB[kind].exp])===st).length, color:{ok:CH_COL.ok, soon:CH_COL.warn, exp:CH_COL.bad, none:CH_COL.gray}[st]}));
   const hBad = hp.filter(w=>!hasWbNote(w) && HB_KINDS.some(k=>["soon","exp"].includes(hState(w[HB[k].exp])))).length;
   const hExpN = hp.filter(w=>!hasWbNote(w) && HB_KINDS.some(k=>hState(w[HB[k].exp])==="exp")).length;
-  const labAll = labList();
-  const labBad = labAll.filter(c=>["soon","exp"].includes(hState(c.exp))).length;
-  const labExpN = labAll.filter(c=>hState(c.exp)==="exp").length;
-  const labCnt = ["ok","soon","exp","none"].map(st=>({k:H_ST[st][0], v:labAll.filter(c=>hState(c.exp)===st).length, color:{ok:CH_COL.ok, soon:CH_COL.warn, exp:CH_COL.bad, none:CH_COL.gray}[st]}));
   const rn = list("renew").filter(x=>inR(x) && HB[x.kind||"book"] && (x.kind||"book")!=="exam");
   const rnS = HB_KINDS.map((k,j)=>({name:HB[k].l, color:j?CH_COL.vio:CH_COL.blue, data:zero()}));
   rn.forEach(x=>{ const i=idx(periodKey(x.date,F.g)); if(i<0) return; rnS[0].data[i]++; });
@@ -2838,7 +2786,6 @@ function reportsPage(){
       ${kpi("k-grn","drop","Ариун цэврийн шалгалт",rows,`ажиллахгүй: ${sum(hFail)}${rows?` (${Math.round(100*sum(hFail)/rows)}%)`:""}`)}
       ${kpi("k-vio","virus","Халдварын асуумж",inf.length,`оруулахгүй: ${sum(vS[1].data)}`)}
       ${kpi("k-red "+(hExpN?"hot":""),"book","Цагаан дэвтэр анхаарах",hBad,`дууссан: ${hExpN} · сунгасан: ${rn.length}`)}
-      ${kpi("k-red "+(labExpN?"hot":""),"flask","Бүтээгдэхүүний шинжилгээ",labBad,`дууссан: ${labExpN} · бүртгэл: ${labAll.length}`)}
     </div>
     ${sec("alert","Аюулын мэдээлэл — эрсдлийн түвшингээр", hz.length? svgBars(cats, [...riskSeries, ...(sum(noRisk.data)?[noRisk]:[])], {title:"Аюул эрсдлээр"}) : emptyState("Энэ хугацаанд аюулын мэдээлэл алга","","alert"))}
     <div class="rgrid">
@@ -2867,8 +2814,6 @@ function reportsPage(){
     </div>
     ${sec("history","Сунгалт (хугацаанд)", rn.length? svgBars(cats, rnS, {h:170, title:"Сунгалт"}) : emptyState("Энэ хугацаанд сунгалт бүртгээгүй","","history"))}
     ${hBad? sec("alert","Дуусах дөхсөн / дууссан ажилтнууд", tbl(["Ажилтан","SAP","Алба","Баримт","Дуусах","Төлөв"], healthAlerts(F.alba||null).map(a=>`<tr><td>${esc(a.w.name)}</td><td>${esc(a.w.sap)}</td><td>${esc(albaN(a.w.alba))}</td><td>${esc(HB[a.kind].l)}</td><td>${esc(a.exp)} <span class="muted">(${esc(hLeftTxt(a.exp))})</span></td><td>${hBadge(a.exp)}</td></tr>`))) : ""}
-    ${sec("flask","Бүтээгдэхүүний шинжилгээ — одоогийн төлөв", labAll.length? hbars(labCnt) : emptyState("Шинжилгээний бичиг бүртгэгдээгүй","","flask"))}
-    ${labBad? sec("alert","Дуусах дөхсөн / дууссан шинжилгээ", tbl(["Бүтээгдэхүүн","Бичгийн №","Шинжилгээ","Нягтлангаас","Дуусах","Төлөв"], labAlerts().map(a=>`<tr><td>${esc(a.c.name||"")}</td><td>${esc(a.c.certNo||"")}</td><td>${esc(a.c.analyzed||"")}</td><td>${esc(a.c.received||"")}</td><td>${esc(a.c.exp)} <span class="muted">(${esc(hLeftTxt(a.c.exp))})</span></td><td>${hBadge(a.c.exp)}</td></tr>`))) : ""}
     <p class="muted repfoot">Гаргасан: ${esc(u.name)} · ${esc(nowStr())} · ЭАХС — Ерөө говь ХХК</p>
     </div>`));
   bindNav(app, e=>{
@@ -2947,7 +2892,7 @@ async function qrPrint(items){
 const seenKey = ()=> LS+"seen_"+(session ? keyOf(session.sap) : "");
 function notifList(){
   const u = me(); if(!u || u.role==="worker") return [];
-  return list("notifs").filter(n=> n && n.id && !(n.type==="health" && n.kind==="exam") && (n.type==="infect" ? (u.role==="hygiene" || u.role==="manager") : (u.role==="hygiene" || u.role==="manager" || !n.alba || albaN(n.alba)===albaN(u.alba)))).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  return list("notifs").filter(n=> n && n.id && n.type!=="lab" && !(n.type==="health" && n.kind==="exam") && (n.type==="infect" ? (u.role==="hygiene" || u.role==="manager") : (u.role==="hygiene" || u.role==="manager" || !n.alba || albaN(n.alba)===albaN(u.alba)))).sort((a,b)=>(b.ts||0)-(a.ts||0));
 }
 const readSet = ()=> new Set(lsGet(seenKey(), []) || []);
 function markRead(ids){ const r=readSet(); ids.forEach(i=>r.add(i)); lsSet(seenKey(), [...r].slice(-800)); }
@@ -2982,14 +2927,12 @@ function openNotif(id){
   if(n.type==="svfix" && DB.svcheck[n.ref]) return svEdit(n.ref);
   if(n.type==="hygfix" && DB.hygcheck[n.ref]){ const h=DB.hygcheck[n.ref]; return hygEdit(h.date, h.alba, h.id); }
   if(n.type==="health" && DB.users[keyOf(n.ref)]){ WP.from = notifPage; return workerProfile(n.ref); }
-  if(n.type==="lab" && (DB.labcerts||{})[n.ref]) return labPage(null, n.ref);
   if(n.type==="infect") return infectListPage();
   if(n.type==="fatint" && (DB.fatint||{})[n.ref]){ const r=DB.fatint[n.ref]; return fatIntForm(r.fatId, r.id); }
   notifPage();
 }
 const NLEVEL = {critical:["Маш их эрсдэл","b-bad","alert"], high:["Их эрсдэл","b-wait","alert"], fail:["Ажиллахгүй","b-bad","drop"],
   hexp:["Дууссан","b-bad","book"], hsoon:["Дуусах дөхсөн","b-wait","book"],
-  lexp:["Дууссан","b-bad","flask"], lsoon:["Дуусах дөхсөн","b-wait","flask"],
   infect:["Халдвар","b-wait","virus"], ok:["Залруулсан","b-ok","checks"]};
 function notifPage(){
   const u = requireRole("hygiene","supervisor","manager"); if(!u) return;
@@ -3000,7 +2943,7 @@ function notifPage(){
     : perm==="denied" ? `<span class="badge b-bad">Хөтчийн мэдэгдлийг хориглосон — хөтчийн тохиргооноос зөвшөөрнө</span>`
     : perm==="none" ? `<span class="badge b-wait">Энэ хөтөч мэдэгдэл дэмжихгүй</span>`
     : `<button class="btn sm" id="nperm">${ic("bell","sm")} Хөтчийн мэдэгдэл асаах</button>`;
-  const app = mount(shell("мэдэгдэл", `${phead("Мэдэгдэл", u.role==="supervisor"?`${esc(albaN(u.alba))} — их/маш их эрсдэлтэй аюул, «Ажиллахгүй» ажилтан, цагаан дэвтэр / бүтээгдэхүүний шинжилгээ`:"Их/маш их эрсдэлтэй аюул, «Ажиллахгүй» ажилтан, цагаан дэвтэр / бүтээгдэхүүний шинжилгээ")}
+  const app = mount(shell("мэдэгдэл", `${phead("Мэдэгдэл", u.role==="supervisor"?`${esc(albaN(u.alba))} — их/маш их эрсдэлтэй аюул, «Ажиллахгүй» ажилтан, цагаан дэвтэр`:"Их/маш их эрсдэлтэй аюул, «Ажиллахгүй» ажилтан, цагаан дэвтэр")}
     <div class="card row-between wrap nperm"><div class="row-gap">${permHtml}</div>
       <button class="btn ghost sm" id="nall" ${ns.some(n=>!r.has(n.id))?"":"disabled"}>${ic("checks","sm")} Бүгдийг уншсан</button></div>
     <p class="muted">Нүүр хуудасны «Мэдэгдэл асаах» товчийг дарсан бол апп/сайт хаалттай байсан ч эдгээр мэдэгдэл утсанд ирнэ.</p>
@@ -3514,166 +3457,6 @@ async function wbAction(e, canEdit, rerender){
 
 
 
-/* ======================= БҮТЭЭГДЭХҮҮНИЙ ШИНЖИЛГЭЭНИЙ БИЧИГ ======================= */
-/* Firebase Storage-гүй: meta labcerts/{id}, файл labdata/{id} (base64). Аюулгүй ажиллагаа, эрүүл ахуйч CRUD; ахлах зөвхөн харна. */
-async function getLabData(id){
-  if(LABFILES[id]) return LABFILES[id];
-  if(!_fb) return null;
-  try{ const v = (await _fb.ref(ROOT+"/labdata/"+id).once("value")).val(); if(v) LABFILES[id] = v; return v; }
-  catch(e){ console.warn("labdata", e && (e.code||e.message)); return null; }
-}
-function labPage(editId, focusId){
-  const u = requireRole("hygiene","supervisor","manager"); if(!u) return;
-  const canEdit = u.role==="hygiene";
-  const ed = editId ? (DB.labcerts||{})[editId] : null;
-  view(()=>labPage(), !(ed||focusId));
-  const all = labList().sort((a,b)=>String(a.exp||"9999").localeCompare(String(b.exp||"9999")) || String(a.name||"").localeCompare(String(b.name||"")));
-  const match = c=>{
-    if(LABF==="exp") return hState(c.exp)==="exp";
-    if(LABF==="soon") return hState(c.exp)==="soon";
-    if(LABF==="ok") return hState(c.exp)==="ok";
-    if(LABF==="file") return !!(c.fileName || c.fileType);
-    if(LABF==="none") return hState(c.exp)==="none";
-    return true;
-  };
-  const shown = all.filter(match);
-  const cnt = st => all.filter(c=> st==="file" ? !!(c.fileName||c.fileType) : hState(c.exp)===st).length;
-  const chip = (k,l,n)=>`<button type="button" class="chip ${LABF===k?"on":""}" data-labf="${k}">${esc(l)} (${n})</button>`;
-  const q = (typeof LABQ==="string"?LABQ:"");
-  const filtered = shown.filter(c=>{
-    if(!q) return true; const hay = `${c.name||""} ${c.certNo||""} ${c.note||""}`.toLowerCase();
-    return hay.includes(q.toLowerCase());
-  });
-  const focus = focusId ? (DB.labcerts||{})[focusId] : null;
-  const form = canEdit ? `<form class="card labform" id="labf" novalidate>
-      <div class="ctitle">${ic(ed?"edit":"flask")}<h3>${ed?"Бичиг засах":"Шинэ шинжилгээний бичиг"}</h3></div>
-      <div class="g3">
-        <div class="span2"><label class="f" for="lbn">Бүтээгдэхүүний нэр *</label><input id="lbn" maxlength="200" required value="${esc(ed?.name||"")}" placeholder="Жишээ: Ундаа — Кола 0.5л"/></div>
-        <div><label class="f" for="lbc">Шинжилгээний бичгийн дугаар *</label><input id="lbc" maxlength="80" required value="${esc(ed?.certNo||"")}" placeholder="Жишээ: АБ-2026/014"/></div>
-        <div><label class="f" for="lba">Шинжилгээ хийсэн огноо *</label><input type="date" id="lba" required value="${esc(ed?.analyzed||today())}"/></div>
-        <div><label class="f" for="lbr">Нягтлангаас ирсэн огноо *</label><input type="date" id="lbr" required value="${esc(ed?.received||today())}"/></div>
-        <div><label class="f" for="lbe">Хүчинтэй хугацаа / дуусах огноо *</label><input type="date" id="lbe" required value="${esc(ed?.exp||"")}"/></div>
-      </div>
-      <label class="f" for="lbnote">Тэмдэглэл</label><textarea id="lbnote" rows="2" maxlength="500" placeholder="Нэмэлт тэмдэглэл…">${esc(ed?.note||"")}</textarea>
-      <div class="wbup" id="labup">
-        <span class="f" style="margin:0">Хавсралт (зураг / PDF)</span>
-        <label class="btn sm" for="lbfile">${ic("upload","sm")} Файл оруулах</label><input type="file" id="lbfile" accept="image/*,application/pdf" class="vh"/>
-        <label class="btn ghost sm" for="lbcam">${ic("camera","sm")} Зураг авах</label><input type="file" id="lbcam" accept="image/*" capture="environment" class="vh"/>
-        ${ed && (ed.fileName||ed.fileType)?`<button type="button" class="btn warn sm" id="lbfileclear">${ic("trash","sm")} Файлыг хасах</button>`:""}
-        <span class="muted sm">Зураг ~300 КБ хүртэл шахагдана · PDF 1 МБ хүртэл</span>
-        <div id="lbprog" class="muted sm" role="status" aria-live="polite">${ed && ed.fileName?`Одоогийн: ${esc(ed.fileName)} (${esc(fmtSize(ed.fileSize||0))})`:""}</div>
-      </div>
-      <div class="gap"></div>
-      <div class="row-gap"><button class="btn" type="submit">${ic("check","sm")} ${ed?"Хадгалах":"Бүртгэх"}</button>${ed?'<button class="btn ghost" type="button" id="lbcancel">Болих</button>':""}</div>
-    </form>` : `<div class="card"><p class="muted">${ic("lock","sm")} Шинжилгээний бичгийг аюулгүй ажиллагаа, эрүүл ахуйч бүртгэнэ. Та зөвхөн харах / татах эрхтэй.</p></div>`;
-  const row = c=>{
-    const st = hState(c.exp); const has = !!(c.fileName||c.fileType);
-    return `<article class="card labitem st-${st}${focusId===c.id?" on":""}" data-lab="${esc(c.id)}">
-      <div class="row-between wrap">
-        <div><div class="row-gap">${hBadge(c.exp)}${has?`<span class="badge b-new">${ic("clip","sm")} Файл</span>`:""}<span class="muted sm">${esc(c.exp?hLeftTxt(c.exp):"Дуусах огноогүй")}</span></div>
-          <h3 class="labt">${esc(c.name||"")}</h3>
-          <p class="muted sm">№ ${esc(c.certNo||"—")} · Шинжилгээ: ${esc(c.analyzed||"—")} · Нягтлангаас: ${esc(c.received||"—")}</p>
-          ${c.note?`<p class="advtext clamp">${esc(c.note)}</p>`:""}
-          <p class="muted sm">${esc(c.by||"")} · ${esc(c.at||c.date||"")}${c.updatedAt?" · засвар: "+esc(c.updatedAt):""}</p></div>
-        <div class="row-gap wrap labacts">
-          ${has?`<button type="button" class="btn ghost sm" data-labview="${esc(c.id)}">${ic("eye","sm")} Харах</button><button type="button" class="btn ghost sm" data-labdl="${esc(c.id)}">${ic("download","sm")} Татах</button>`:""}
-          ${canEdit?`<button type="button" class="btn ghost sm" data-labe="${esc(c.id)}">${ic("edit","sm")} Засах</button><button type="button" class="btn warn sm" data-labx="${esc(c.id)}">${ic("trash","sm")} Устгах</button>`:""}
-        </div>
-      </div>
-    </article>`;
-  };
-  const app = mount(shell("шинжилгээ", `${phead("Бүтээгдэхүүний шинжилгээ", "Шинжилгээний бичиг · нягтлангаас ирсэн огноо · хүчинтэй хугацаа")}
-    ${form}
-    <div class="chips" role="group" aria-label="Шүүлтүүр">${chip("","Бүгд",all.length)}${chip("exp","Дууссан",cnt("exp"))}${chip("soon","Дуусах дөхсөн",cnt("soon"))}${chip("ok","Хүчинтэй",cnt("ok"))}${chip("none","Огноогүй",cnt("none"))}${chip("file","Файлтай",cnt("file"))}</div>
-    <div class="card filters"><label class="f" for="labq">Хайх</label><input type="search" id="labq" value="${esc(q)}" placeholder="Нэр, бичгийн дугаар, тэмдэглэл…"/></div>
-    <div class="labitems" id="labitems">${filtered.map(row).join("") || `<div class="card">${emptyState("Шинжилгээний бичиг алга", canEdit?"Дээрх маягтаар бүртгэнэ үү":"Аюулгүй ажиллагаа, эрүүл ахуйч бүртгэхэд энд харагдана","flask")}</div>`}</div>`));
-  let pendingFile = null, clearFile = false;
-  const setProg = t=>{ const el=$("#lbprog"); if(el) el.textContent = t||""; };
-  if(canEdit){
-    ["lbfile","lbcam"].forEach(i=>{
-      const inp=document.getElementById(i); if(!inp) return;
-      inp.onchange = async ()=>{ const f=inp.files[0]; inp.value=""; if(!f) return;
-        setProg("Бэлтгэж байна…");
-        try{
-          pendingFile = await prepWbFile(f);
-          const base=String(f.name||"файл").replace(/[\u0000-\u001f]/g,"").slice(0,120)||"файл";
-          pendingFile._name = pendingFile.type==="image/jpeg" && !/\.jpe?g$/i.test(base) ? base.replace(/\.[^.]*$/,"")+".jpg" : base;
-          clearFile=false; setProg(`Бэлэн: ${pendingFile._name} · ${fmtSize(pendingFile.size)}`);
-        }catch(err){ pendingFile=null; setProg(""); toast(err.message); }
-      };
-    });
-    if($("#lbfileclear")) $("#lbfileclear").onclick = ()=>{ pendingFile=null; clearFile=true; setProg("Файл хасагдана (хадгалахад)"); };
-    if($("#lbcancel")) $("#lbcancel").onclick = ()=>{ LABQ=$("#labq")?.value||""; labPage(); };
-    app.onsubmit = e=>{
-      e.preventDefault(); if(!canEdit) return;
-      const name=$("#lbn").value.trim().slice(0,200), certNo=$("#lbc").value.trim().slice(0,80);
-      const analyzed=$("#lba").value, received=$("#lbr").value, exp=$("#lbe").value, note=$("#lbnote").value.trim().slice(0,500);
-      if(!name){ toast("Бүтээгдэхүүний нэр оруулна уу"); $("#lbn").focus(); return; }
-      if(!certNo){ toast("Шинжилгээний бичгийн дугаар оруулна уу"); $("#lbc").focus(); return; }
-      if(!analyzed || !received || !exp){ toast("Огноонуудыг бүрэн бөглөнө үү"); return; }
-      if(exp < analyzed){ toast("Дуусах огноо шинжилгээ хийсэн өдрөөс өмнө байна"); return; }
-      const ts=Date.now(), id = ed ? ed.id : keyOf("lab_"+ts.toString(36));
-      const prev = ed || {};
-      const meta = {id, name, certNo, analyzed, received, exp, by: prev.by||u.name, bySap: prev.bySap||u.sap, ts: prev.ts||ts, at: prev.at||nowStr(), date: prev.date||today()};
-      if(note) meta.note = note;
-      if(prev.fileName){ meta.fileName=prev.fileName; meta.fileType=prev.fileType; meta.fileSize=prev.fileSize; if(prev.fileW){ meta.fileW=prev.fileW; meta.fileH=prev.fileH; } }
-      if(ed){ meta.updatedAt = nowStr(); meta.updatedBy = u.name; }
-      const upd = {};
-      if(pendingFile){
-        meta.fileName = pendingFile._name || (pendingFile.type==="application/pdf"?"shinjelgee.pdf":"shinjelgee.jpg");
-        meta.fileType = pendingFile.type; meta.fileSize = pendingFile.size;
-        if(pendingFile.w){ meta.fileW = pendingFile.w; meta.fileH = pendingFile.h; }
-        upd["labdata/"+id] = pendingFile.data;
-      } else if(clearFile){
-        delete meta.fileName; delete meta.fileType; delete meta.fileSize; delete meta.fileW; delete meta.fileH;
-        upd["labdata/"+id] = null;
-      }
-      upd["labcerts/"+id] = meta;
-      if(ed && ed.exp && ed.exp!==exp){
-        ["soon","exp"].forEach(st=>{ const nid=keyOf(`lab_${id}_${ed.exp}_${st}`); if((DB.notifs||{})[nid]) upd["notifs/"+nid]=null; });
-      }
-      write(upd);
-      toast(ed?"Хадгаллаа":"Бүртгэлээ");
-      pendingFile=null; clearFile=false; LABQ=$("#labq")?.value||"";
-      labPage(); window.scrollTo(0,0);
-      ensureLabNotifs(u);
-    };
-  }
-  if($("#labq")) $("#labq").oninput = ()=>{ LABQ = $("#labq").value;
-    const hay = LABQ.trim().toLowerCase();
-    $$("#labitems [data-lab]").forEach(el=>{
-      const c=(DB.labcerts||{})[el.dataset.lab]; if(!c) return;
-      el.hidden = !!(hay && !`${c.name||""} ${c.certNo||""} ${c.note||""}`.toLowerCase().includes(hay));
-    });
-  };
-  bindNav(app, e=>{
-    if(e.target.closest("[data-labview],[data-labdl]")){ labFileAction(e); return; }
-    const f=e.target.closest("[data-labf]"); if(f){ LABF=f.dataset.labf; LABQ=$("#labq")?.value||""; labPage(); return; }
-    const ee=e.target.closest("[data-labe]"); if(ee && canEdit){ LABQ=$("#labq")?.value||""; labPage(ee.dataset.labe); window.scrollTo(0,0); return; }
-    const x=e.target.closest("[data-labx]"); if(x && canEdit){ const c=(DB.labcerts||{})[x.dataset.labx]; if(c && confirm(`«${c.name}» бичгийг устгах уу?`)){
-      const upd={["labcerts/"+c.id]:null, ["labdata/"+c.id]:null};
-      ["soon","exp"].forEach(st=>{ const nid=keyOf(`lab_${c.id}_${c.exp}_${st}`); if((DB.notifs||{})[nid]) upd["notifs/"+nid]=null; });
-      write(upd); toast("Устгалаа"); labPage(); } return; }
-  });
-  if(focusId){ const el = app.querySelector(`[data-lab="${String(focusId).replace(/"/g,"")}"]`); el?.scrollIntoView({behavior:"smooth", block:"center"}); }
-}
-async function labFileAction(e){
-  const v=e.target.closest("[data-labview]"); const dl=e.target.closest("[data-labdl]");
-  const id=(v||dl)?.dataset.labview || (v||dl)?.dataset.labdl; if(!id) return false;
-  const c=(DB.labcerts||{})[id]; if(!c || !(c.fileName||c.fileType)){ toast("Файл алга"); return true; }
-  const d=await getLabData(id); if(!d){ toast("Файлыг ачаалж чадсангүй"); return true; }
-  const name=c.fileName||"shinjelgee";
-  if(dl){
-    try{
-      const url=URL.createObjectURL(dataUrlToBlob(d));
-      const a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(()=>URL.revokeObjectURL(url),60000);
-    }catch(err){ console.warn(err); toast("Татаж чадсангүй"); }
-    return true;
-  }
-  openDataViewer({boxId:"labbox", title:name, sub:`${c.name||""} · ${fmtSize(c.fileSize||0)} · ${c.exp||""}`, data:d, type:c.fileType, name, icon:isPdfType(c.fileType,name)?"file":"camera"});
-  return true;
-}
 /* ======================= ТОХИРГОО ======================= */
 /* Нууц үг солих — бүх үүрэгт (ажилтан ч мөн) */
 function pwFormHtml(u){
@@ -4831,7 +4614,6 @@ function reportPage(){
       <label class="chk"><input type="checkbox" id="x-sleep" checked/> Нойрны чанарын судалгаа</label>
       <label class="chk"><input type="checkbox" id="x-water" checked/> Ус уух (өдөр бүрийн аяга)</label>
       <label class="chk"><input type="checkbox" id="x-book" checked/> Цагаан дэвтэр (одоогийн төлөв + сунгалтын түүх)</label>
-      <label class="chk"><input type="checkbox" id="x-lab" checked/> Бүтээгдэхүүний шинжилгээний бичиг</label>
       <label class="chk"><input type="checkbox" id="x-veh" checked/> Тээврийн хэрэгсэлийн хяналт</label>
       <div class="gap"></div>
       <button class="btn" type="submit" id="xl">${ic("download")} Татах</button>
@@ -4839,7 +4621,7 @@ function reportPage(){
   bindNav(app);
   app.onsubmit = async e=>{
     e.preventDefault();
-    const kinds=[["x-hyg","hyg"],["x-sv","sv"],["x-ayul","ayul"],["x-inf","inf"],["x-fat","fat"],["x-sleep","sleep"],["x-water","water"],["x-book","book"],["x-lab","lab"],["x-veh","veh"]].filter(([i])=>$("#"+i).checked).map(([,k])=>k);
+    const kinds=[["x-hyg","hyg"],["x-sv","sv"],["x-ayul","ayul"],["x-inf","inf"],["x-fat","fat"],["x-sleep","sleep"],["x-water","water"],["x-book","book"],["x-veh","veh"]].filter(([i])=>$("#"+i).checked).map(([,k])=>k);
     if(!kinds.length){ toast("Дор хаяж нэг тайлан сонгоно уу"); return; }
     if(typeof ExcelJS==="undefined"){ toast("Excel сан ачаалагдаагүй байна"); return; }
     $("#xl").disabled=true; $("#xl").textContent="Бэлдэж байна…";
@@ -4984,7 +4766,6 @@ async function exportExcel(from,to,kinds){
     list("water").filter(x=>inR(x.date)).sort((a,b)=>byNew(a,b)||String(a.name||"").localeCompare(String(b.name||""))).forEach(x=>s5.addRow([x.date,x.sap,x.name||"",albaN(x.alba),roleName(x.role),+x.cups||0,(+x.cups||0)>=WATER_GOAL?"Тийм":"Үгүй"]));
   }
   if(kinds.includes("book")) addBookSheets(wb, inR);
-  if(kinds.includes("lab")) addLabSheet(wb);
   if(kinds.includes("veh")) addVehSheet(wb, inR);
   await downloadWb(wb, `EAHS_${kinds.join("-")}_${from}_${to}.xlsx`);
 }
@@ -5008,20 +4789,6 @@ function addBookSheets(wb, inR){
   h.columns.forEach((c,i)=>{ c.width = [17,12,24,10,18,13,13,13,36,8,20][i]||14; });
   h.views = [{state:"frozen", ySplit:1}];
 }
-function addLabSheet(wb){
-  const FILL = {exp:"FFFDE2E2", soon:"FFFFF1D6", ok:"FFE3F4E8", none:"FFF1F3F7"};
-  const head = r=>{ r.font={bold:true}; r.eachCell(c=>{ c.fill={type:"pattern", pattern:"solid", fgColor:{argb:"FFDCE5FB"}}; c.border={bottom:{style:"thin"}}; }); };
-  const s = wb.addWorksheet("Шинжилгээний бичиг");
-  head(s.addRow(["Бүтээгдэхүүн","Бичгийн №","Шинжилгээ хийсэн","Нягтлангаас ирсэн","Дуусах","Төлөв","Үлдсэн хоног","Тэмдэглэл","Файл","Файл хэмжээ","Бүртгэсэн","Бүртгэсэн огноо"]));
-  labList().sort((a,b)=>String(a.exp||"9999").localeCompare(String(b.exp||"9999")) || String(a.name||"").localeCompare(String(b.name||""))).forEach(c=>{
-    const st=hState(c.exp);
-    const r=s.addRow([c.name||"", c.certNo||"", c.analyzed||"", c.received||"", c.exp||"", H_ST[st][0], c.exp?daysBetween(today(), c.exp):"", c.note||"", c.fileName||"", c.fileSize||"", c.by||"", c.at||c.date||""]);
-    r.getCell(6).fill={type:"pattern", pattern:"solid", fgColor:{argb:FILL[st]}};
-  });
-  s.columns.forEach((c,i)=>{ c.width=[28,16,14,16,12,14,12,36,22,12,18,18][i]||14; });
-  s.views=[{state:"frozen", ySplit:1}];
-}
-
 /* ======================= АЛДАА МЭДЭЭЛЭХ (v13) ======================= */
 /* Дэлгэц бүрт: толгойд (appbar/самбарын лого) жижиг товч, толгойгүй дэлгэцэд (нүүр, аюулын маягт) зүүн доод буланд хөвөгч товч.
    Илгээх: POST /api/bug (Vercel function) → webhook. Нууц үг/PIN/токен/Firebase өгөгдөл ХЭЗЭЭ Ч хавсаргахгүй. */

@@ -96,7 +96,7 @@ NOTIF_CREATE = (f"(auth != null && !data.exists() && newData.exists() && ("
                 f" || (auth != null && newData.exists() && newData.child('type').val() === 'hygfix' && {STAFF} && {SAME_ALBA_NEW}"
                 f" && $id === 'hygfix_' + newData.child('ref').val()"
                 f" && (!data.exists() || data.child('type').val() === 'hygfix'))")
-NOTIF_VALIDATE = ("!newData.exists() || (newData.child('type').val().matches(/^(hazard|hygfail|health|lab|fatint|infect|svfix|hygfix)$/) && newData.child('ts').isNumber()"
+NOTIF_VALIDATE = ("!newData.exists() || (newData.child('type').val().matches(/^(hazard|hygfail|health|fatint|infect|svfix|hygfix)$/) && newData.child('ts').isNumber()"
                   " && newData.child('title').isString() && newData.child('title').val().length <= 200"
                   " && (!newData.child('body').exists() || (newData.child('body').isString() && newData.child('body').val().length <= 300)))")
 DATE_RE = "/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/"
@@ -129,17 +129,6 @@ WB_META_VALIDATE = ("!newData.exists() || (newData.child('sap').isString() && ne
                     " && newData.child('size').isNumber() && newData.child('size').val() <= 1100000"
                     " && (!newData.child('kind').exists() || newData.child('kind').val().matches(/^(book|exam)$/)))")
 WB_DATA_VALIDATE = "!newData.exists() || (newData.isString() && newData.val().beginsWith('data:') && newData.val().length <= 1450000)"
-# v11: Бүтээгдэхүүний шинжилгээний бичиг — meta labcerts, файл labdata (Storage-гүй base64)
-LAB_VALIDATE = ("!newData.exists() || (newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 200"
-                " && newData.child('certNo').isString() && newData.child('certNo').val().length > 0 && newData.child('certNo').val().length <= 80"
-                " && newData.child('analyzed').isString() && newData.child('analyzed').val().matches(" + DATE_RE + ")"
-                " && newData.child('received').isString() && newData.child('received').val().matches(" + DATE_RE + ")"
-                " && newData.child('exp').isString() && newData.child('exp').val().matches(" + DATE_RE + ")"
-                " && (!newData.child('note').exists() || (newData.child('note').isString() && newData.child('note').val().length <= 500))"
-                " && (!newData.child('fileType').exists() || newData.child('fileType').val().matches(/^(image\\/(jpeg|png|webp)|application\\/pdf)$/))"
-                " && (!newData.child('fileSize').exists() || (newData.child('fileSize').isNumber() && newData.child('fileSize').val() <= 1100000))"
-                " && (!newData.child('fileName').exists() || (newData.child('fileName').isString() && newData.child('fileName').val().length <= 200)))")
-LAB_DATA_VALIDATE = WB_DATA_VALIDATE
 # v12: Зөвлөмжийн зураг — мэдээлэл advice/{id}/imgs/{iid}, агуулга advimg/{id}/{iid} (JPEG/PNG/WebP dataURL, ~300 КБ шахсан; дээд хязгаар 450 КБ × 4/3)
 ADV_IMG_META_VALIDATE = ("!newData.exists() || (newData.child('size').isNumber() && newData.child('size').val() <= 470000"
                          " && (!newData.child('o').exists() || (newData.child('o').isNumber() && newData.child('o').val() >= 0 && newData.child('o').val() <= 3))"
@@ -297,9 +286,6 @@ def strict():
         # Цагаан дэвтрийн файл: эрүүл ахуйч бичнэ, эрүүл ахуйч + ахлах уншина (сунгалтын зурагтай адил)
         "wbfiles": {".read": STAFF_R, ".indexOn": ["sap"], ".write": HYG, "$id": {".validate": WB_META_VALIDATE}},
         "wbdata": {".read": STAFF_R, ".write": HYG, "$id": {".validate": WB_DATA_VALIDATE}},
-        # Бүтээгдэхүүний шинжилгээ: эрүүл ахуйч бичнэ; ахлах+менежер уншина
-        "labcerts": {".read": STAFF_R, ".write": HYG, "$id": {".validate": LAB_VALIDATE}},
-        "labdata": {".read": STAFF_R, ".write": HYG, "$id": {".validate": LAB_DATA_VALIDATE}},
         # v30: Тээврийн хяналт — эрүүл ахуйч CRUD; менежер уншина (VEH_READ=HYG||MGR)
         "vehicles": {".read": VEH_READ, ".write": HYG, ".indexOn": ["date", "plate"],
             "$id": {".validate": VEH_VALIDATE,
@@ -346,8 +332,6 @@ def transition():
         "adviceAck": {"$sap": {"$id": {".write": ANY, ".validate": ACK_VALIDATE}}},
         "wbfiles": {".indexOn": ["sap"], "$id": {".write": ANY, ".validate": WB_META_VALIDATE}},
         "wbdata": {"$id": {".write": ANY, ".validate": WB_DATA_VALIDATE}},
-        "labcerts": {"$id": {".write": ANY, ".validate": LAB_VALIDATE}},
-        "labdata": {"$id": {".write": ANY, ".validate": LAB_DATA_VALIDATE}},
         "vehicles": {"$id": {".write": ANY, ".validate": VEH_VALIDATE,
             "checks": {"$ck": {".validate": "$ck.matches(/^(" + VEH_CHECK_KEYS + ")$/) && (" + VEH_CHECK_VALIDATE + ")"}},
             "photos": {"$i": {".validate": VEH_PHOTO_VALIDATE}}}},
