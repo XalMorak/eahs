@@ -143,7 +143,10 @@ WATER_VALIDATE = ("!newData.exists() || (newData.child('sap').isString() && newD
     " && newData.child('cups').isNumber() && newData.child('cups').val() >= 0 && newData.child('cups').val() <= 50 && newData.child('cups').val() % 1 === 0"
     " && (!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 100)))")
 SLEEP_VALIDATE = ("!newData.exists() || (newData.child('sap').isString() && newData.child('date').isString() && newData.child('date').val().matches(" + DATE_RE + ")"
-                  " && (!newData.child('hours').exists() || (newData.child('hours').isNumber() && newData.child('hours').val() >= 0 && newData.child('hours').val() <= 24))"
+                  " && (!newData.child('hours').exists() || (newData.child('hours').isNumber() && newData.child('hours').val() >= 0 && newData.child('hours').val() <= 40))"
+                  " && (!newData.child('hoursNight').exists() || (newData.child('hoursNight').isNumber() && newData.child('hoursNight').val() >= 0 && newData.child('hoursNight').val() <= 24))"
+                  # v40: өдрийн нойр (заавал биш; хуучин бичлэгт байхгүй = 0)
+                  " && (!newData.child('hoursDay').exists() || (newData.child('hoursDay').isNumber() && newData.child('hoursDay').val() >= 0 && newData.child('hoursDay').val() <= 16))"
                   " && (!newData.child('bf').exists() || newData.child('bf').val().matches(/^(Тийм|Үгүй)$/))"
                   " && (!newData.child('food').exists() || (newData.child('food').isString() && newData.child('food').val().length <= 200))"
                   # v26: ажлын байр (хуучин бичлэг/апп-д байхгүй байж болно)

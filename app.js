@@ -4,7 +4,7 @@
  * офлайн үед localStorage дээр хадгалж, "pending" дараалалд үлдээгээд холбогдмогц илгээнэ.
  */
 /* ---------- Алдаа барих (v13: «Алдаа мэдээлэх»-д хавсаргана) — хамгийн эхэнд, ачаалах үеийн алдааг ч барина ---------- */
-const APP_VER = "v39 · 2026-11-29";
+const APP_VER = "v40 · 2026-12-03";
 const BUG_ERRS = [];   // сүүлийн 10 JS алдаа (ring buffer)
 const bugScrub = s => String(s==null?"":s)
   .replace(/\b(pass(?:word)?|pwd|pin|token|secret|api[_-]?key|key|auth|sig|signature|code|access_token|id_token)=([^&\s"'<>]+)/gi, "$1=[redacted]")
@@ -868,7 +868,7 @@ function workerHome(){
     ${task("uhaan","checks","УХААН", uhaan.length?"Өнөөдөр бөглөсөн":"Өнөөдөр бөглөөгүй — ажил эхлэхийн өмнө", uhaan.length?"done":"todo", uhaan.length?"Бөглөсөн":"Бөглөх")}
     ${task("fat","battery","Ядаргаа"+(lastF&&fatFace(lastF.level)?" "+fatFace(lastF.level,22):""), fatTxt, needF?"todo":"done", needF?"Бөглөх":"Хийгдсэн")}
     ${task("inf","virus","Халдварын асуумж", infTxt, infTodo?"todo":infect?"done":"idle", infect?"Дахин бөглөх":"Бөглөх")}
-    ${task("slp","moon","Нойрны чанарын судалгаа", lastS?`Сүүлийн: ${lastS.date}${lastS.hours!=null?" · "+lastS.hours+" цаг":""}`:"Хүссэн үедээ бөглөнө", lastS&&lastS.date===today()?"done":"idle", lastS&&lastS.date===today()?"Дахин бөглөх":"Бөглөх")}
+    ${task("slp","moon","Нойрны чанарын судалгаа", lastS?`Сүүлийн: ${lastS.date}${sleepTotalH(lastS)!=null?" · нийт "+sleepHrsLabel(sleepTotalH(lastS)):""}${(()=>{ const a=sleepAvgH(list("sleep").filter(x=>x.sap===u.sap)); return a!=null?` · дундаж ${a} цаг`:""; })()}`:"Хүссэн үедээ бөглөнө", lastS&&lastS.date===today()?"done":"idle", lastS&&lastS.date===today()?"Дахин бөглөх":"Бөглөх")}
     </div>
     ${waterCard(u)}
     ${bestCardHtml(3)}
@@ -934,7 +934,8 @@ function collectTri(prefix, n){
 
 /* v19: Байршил — УХААН, ядаргааны асуумж (хяналтын хуудасны SV_TPL oyut/manlai-тай ижил 2 газар) */
 const LOCS = ["Манлай бар","Оюут бар"];
-const locTxt = x => (x && LOCS.includes(x.loc)) ? x.loc : (x && x.loc) || "—";
+const FAT_LOCS = ["Манлай бар","Оюут бар","Оффис"];  // v40: ядаргаанд Оффис нэмсэн
+const locTxt = x => (x && (FAT_LOCS.includes(x.loc) || LOCS.includes(x.loc))) ? x.loc : (x && x.loc) || "—";
 function uhaanForm(){
   const u = me(); if(!u || (u.role!=="worker" && u.role!=="supervisor")) return u? homeFor(u) : landing();
   const isSup = u.role==="supervisor";
@@ -1158,7 +1159,7 @@ function fatigueForm(){
         <div class="cell"><span>${ic("lock")}Тасаг / Нэгж</span><b>${esc(albaN(u.alba))}</b></div>
       </div>
       <div class="qcard" id="qloc"><h3>Байршил <span class="req">*</span></h3>
-        <div class="opts two" role="radiogroup">${LOCS.map(l=>`<button type="button" class="opt" role="radio">${esc(l)}</button>`).join("")}</div></div>
+        <div class="opts" role="radiogroup">${FAT_LOCS.map(l=>`<button type="button" class="opt" role="radio">${esc(l)}</button>`).join("")}</div></div>
       ${qs.map((q,i)=>qblock(q.id, `${i+1}. ${q.title}${q.id==="q8"?" — "+g:""}`, q.sub||"", q.opts.map(o=>o.t))).join("")}
       <div id="fterr" class="errtxt" role="alert"></div>
       <div class="actions"><button class="btn" id="calc">Илгээх ${ic("chev")}</button>
@@ -1169,7 +1170,7 @@ function fatigueForm(){
   $("#back").onclick = back; $("[data-hback]").onclick = back;
   $("#calc").onclick = ()=>{
     const loc = optVal("qloc")||"", miss = [];
-    if(!LOCS.includes(loc)) miss.push("байршил");
+    if(!FAT_LOCS.includes(loc)) miss.push("байршил");
     qs.forEach((q,i)=>{ if(!optVal(q.id)) miss.push(String(i+1)); });
     if(miss.length){ $("#fterr").textContent = "Бөглөнө үү: "+miss.join(", "); toast("Бүх асуултыг сонгоно уу"); return; }
     const picked = {}; qs.forEach(q=>picked[q.id]=optVal(q.id));
@@ -1242,15 +1243,42 @@ function infectForm(){
 }
 /* v19: Нойрны чанарын судалгаа — ажилтан хүссэн үедээ бөглөнө; аюулгүй ажиллагаа, эрүүл ахуйч бүгдийг харна */
 const SLEEP_Q = {bed:"Та өнгөрсөн шөнө хэдэн цагт унтаж амарсан бэ?", wake:"Та өглөө хэдэн цагт сэрсэн бэ?", hours:"Та хэдэн цаг унтаж амарсан бэ?",
-  bf:"Та өглөөний цайнд орсон уу?", food:"Хэрэв орсон бол юу иддэг вэ?", reason:"Хэрэв ороогүй бол яагаад ороогүй вэ?"};
+  day:"Өдөр хэдэн цаг унтсан бэ?", bf:"Та өглөөний цайнд орсон уу?", food:"Хэрэв орсон бол юу иддэг вэ?", reason:"Хэрэв ороогүй бол яагаад ороогүй вэ?"};
 const SLEEP_REASONS = ["Нойроо дийлдэггүй","Тойруу замаар хол явдаг","Угаасаа ордоггүй"];
 /* v26: Нойрны судалгаанд ажлын байр (заавал) — хуучин бичлэгт «—» */
 const SLEEP_LOCS = ["Оюут бар","Манлай бар","Оффис"];
 const sleepLoc = x => (x && SLEEP_LOCS.includes(x.loc)) ? x.loc : "—";
+const SLEEP_DAY_MAX = 16;
+const sleepRound = h => Math.round((+h)*10)/10;
 function sleepHours(bed, wake){
   const m = t=>{ const r=/^(\d{1,2}):(\d{2})$/.exec(t||""); return r? (+r[1])*60 + (+r[2]) : null; };
   const a=m(bed), b=m(wake); if(a==null || b==null) return null;
-  return Math.round(((b - a + 1440) % 1440) / 6) / 10;   // шөнө дундыг давна; 0.1 цагийн нарийвчлал
+  return sleepRound(((b - a + 1440) % 1440) / 60);
+}
+/* v40: нийт нойр = шөнө + өдөр; хуучин бичлэгт өдрийн цаг байхгүй = 0 */
+function sleepNightH(x){
+  if(!x) return null;
+  if(typeof x.hoursNight==="number") return x.hoursNight;
+  if(typeof x.hours==="number") return x.hours;
+  return null;
+}
+function sleepDayH(x){ return (x && typeof x.hoursDay==="number") ? x.hoursDay : 0; }
+function sleepTotalH(x){
+  if(!x) return null;
+  if(typeof x.hoursNight==="number") return sleepRound((x.hoursNight||0) + sleepDayH(x));
+  if(typeof x.hours==="number") return sleepRound(x.hours + sleepDayH(x));
+  if(typeof x.hoursDay==="number") return x.hoursDay;
+  return null;
+}
+function sleepAvgH(arr){
+  const v=(arr||[]).map(sleepTotalH).filter(h=>typeof h==="number");
+  return v.length ? sleepRound(v.reduce((s,h)=>s+h,0)/v.length) : null;
+}
+function sleepHrsLabel(h){ return h==null?"—":sleepRound(h)+" цаг"; }
+function sleepBreakHtml(x){
+  const n=sleepNightH(x), d=sleepDayH(x), tot=sleepTotalH(x);
+  if(tot==null) return "—";
+  return `<b class="${tot<6?"bad":""}">${esc(sleepHrsLabel(tot))}</b><small class="muted"> нийт<br>шөнө ${esc(sleepHrsLabel(n))} · өдөр ${esc(sleepHrsLabel(d))}</small>`;
 }
 function sleepForm(){
   const u = me(); if(!u || u.role!=="worker") return u? homeFor(u) : landing();
@@ -1266,12 +1294,15 @@ function sleepForm(){
         <div class="opts one" role="radiogroup">${SLEEP_LOCS.map(o=>`<button type="button" class="opt" role="radio">${esc(o)}</button>`).join("")}</div></div>
       <div class="qcard"><h3>1. ${esc(SLEEP_Q.bed)}</h3><input type="time" id="s-bed" aria-label="Унтсан цаг"/></div>
       <div class="qcard"><h3>2. ${esc(SLEEP_Q.wake)}</h3><input type="time" id="s-wake" aria-label="Сэрсэн цаг"/></div>
-      <div class="qcard"><h3>3. ${esc(SLEEP_Q.hours)}</h3><p class="muted">1, 2-р асуултаас автоматаар бодогдоно, засаж болно.</p>
-        <input type="number" id="s-hours" min="0" max="24" step="0.1" inputmode="decimal" placeholder="Цаг" aria-label="Унтсан хугацаа (цаг)"/></div>
-      <div class="qcard" id="s-bf"><h3>4. ${esc(SLEEP_Q.bf)}</h3>
+      <div class="qcard"><h3>3. ${esc(SLEEP_Q.hours)}</h3><p class="muted">Шөнийн нойр — 1, 2-р асуултаас автоматаар бодогдоно, засаж болно.</p>
+        <input type="number" id="s-hours" min="0" max="24" step="0.1" inputmode="decimal" placeholder="Цаг" aria-label="Шөнийн унтсан хугацаа (цаг)"/></div>
+      <div class="qcard"><h3>4. ${esc(SLEEP_Q.day)}</h3><p class="muted">Өдрийн цагийн унталт / амралт. Унтаагүй бол 0 гэж бичнэ үү.</p>
+        <input type="number" id="s-day" min="0" max="${SLEEP_DAY_MAX}" step="0.5" inputmode="decimal" value="0" aria-label="Өдөр унтсан цаг"/>
+        <p class="muted" id="s-total">Нийт нойр: —</p></div>
+      <div class="qcard" id="s-bf"><h3>5. ${esc(SLEEP_Q.bf)}</h3>
         <div class="opts two" role="radiogroup"><button type="button" class="opt" role="radio">Тийм</button><button type="button" class="opt" role="radio">Үгүй</button></div></div>
-      <div class="qcard" id="s-foodq" hidden><h3>5. ${esc(SLEEP_Q.food)}</h3><input type="text" id="s-food" maxlength="200" placeholder="Жишээ: талх, сүүтэй цай"/></div>
-      <div class="qcard" id="s-reason" hidden><h3>6. ${esc(SLEEP_Q.reason)}</h3>
+      <div class="qcard" id="s-foodq" hidden><h3>6. ${esc(SLEEP_Q.food)}</h3><input type="text" id="s-food" maxlength="200" placeholder="Жишээ: талх, сүүтэй цай"/></div>
+      <div class="qcard" id="s-reason" hidden><h3>7. ${esc(SLEEP_Q.reason)}</h3>
         <div class="opts one" role="radiogroup">${SLEEP_REASONS.map(o=>`<button type="button" class="opt" role="radio">${esc(o)}</button>`).join("")}</div></div>
       <div class="actions"><button class="btn" id="send">${ic("send")} Илгээх</button>
       <button class="btn ghost" id="back">Буцах</button></div>
@@ -1280,24 +1311,29 @@ function sleepForm(){
   const optClick = app.onclick;
   const sync = ()=>{ const bf = optVal("s-bf"); $("#s-foodq").hidden = bf!=="Тийм"; $("#s-reason").hidden = bf!=="Үгүй"; };
   app.onclick = e=>{ optClick(e); sync(); };
-  const hrs = $("#s-hours");
-  hrs.oninput = ()=>{ hrs.dataset.touched = hrs.value ? "1" : ""; };
-  const auto = ()=>{ if(hrs.dataset.touched) return; const h = sleepHours($("#s-bed").value, $("#s-wake").value); if(h!=null) hrs.value = h; };
+  const hrs = $("#s-hours"), dayEl = $("#s-day"), totEl = $("#s-total");
+  const parseH = (el, lo, hi)=>{ const v=parseFloat(el.value); return (v>=lo && v<=hi) ? sleepRound(v) : null; };
+  const showTot = ()=>{ const n=parseH(hrs,0,24), d=parseH(dayEl,0,SLEEP_DAY_MAX); totEl.textContent = (n==null && (dayEl.value==="")) ? "Нийт нойр: —" : `Нийт нойр: ${sleepHrsLabel((n||0)+(d||0))} (шөнө ${sleepHrsLabel(n||0)} + өдөр ${sleepHrsLabel(d||0)})`; };
+  hrs.oninput = ()=>{ hrs.dataset.touched = hrs.value!=="" ? "1" : ""; showTot(); };
+  const auto = ()=>{ if(hrs.dataset.touched) return; const h = sleepHours($("#s-bed").value, $("#s-wake").value); if(h!=null) hrs.value = h; showTot(); };
+  dayEl.oninput = showTot;
   $("#s-bed").onchange = auto; $("#s-wake").onchange = auto; $("#s-bed").oninput = auto; $("#s-wake").oninput = auto;
+  showTot();
   $("#back").onclick = workerHome; $("[data-hback]").onclick = workerHome;
   $("#send").onclick = ()=>{
-    const bed=$("#s-bed").value, wake=$("#s-wake").value, h=parseFloat(hrs.value), bf=optVal("s-bf"), loc=optVal("s-loc")||"";
+    const bed=$("#s-bed").value, wake=$("#s-wake").value, h=parseH(hrs,0,24), dayH=parseH(dayEl,0,SLEEP_DAY_MAX), bf=optVal("s-bf"), loc=optVal("s-loc")||"";
     if(!SLEEP_LOCS.includes(loc)){ toast("Ажлын байраа сонгоно уу"); $("#s-loc").scrollIntoView({block:"center"}); return; }
     if(!bed || !wake){ toast("Унтсан, сэрсэн цагаа оруулна уу"); return; }
-    if(!(h>=0 && h<=24)){ toast("Унтсан хугацааг (0-24 цаг) оруулна уу"); return; }
-    if(!bf){ toast("4-р асуултад хариулна уу"); return; }
+    if(h==null){ toast("Шөнийн унтсан хугацааг (0-24 цаг) оруулна уу"); return; }
+    if(dayH==null){ toast("Өдөр унтсан цагаа (0–"+SLEEP_DAY_MAX+") оруулна уу. Унтаагүй бол 0."); dayEl.focus(); return; }
+    if(!bf){ toast("5-р асуултад хариулна уу"); return; }
     const food = $("#s-food").value.trim(), reason = optVal("s-reason");
     if(bf==="Тийм" && !food){ toast("Юу иддэгээ бичнэ үү"); return; }
     if(bf==="Үгүй" && !reason){ toast("Ороогүй шалтгаанаа сонгоно уу"); return; }
-    const id = uid(), hours = Math.round(h*10)/10;
-    const rec = {id, sap:u.sap, name:u.name, alba:albaN(u.alba), loc, date:today(), ts:Date.now(), bed, wake, hours, bf,
+    const id = uid(), hoursNight = h, hoursDay = dayH, hours = sleepRound(hoursNight + hoursDay);
+    const rec = {id, sap:u.sap, name:u.name, alba:albaN(u.alba), loc, date:today(), ts:Date.now(), bed, wake, hoursNight, hoursDay, hours, bf,
       ...(bf==="Тийм"?{food}:{reason}),
-      ans:[{q:"Ажлын байр",a:loc},{q:SLEEP_Q.bed,a:bed},{q:SLEEP_Q.wake,a:wake},{q:SLEEP_Q.hours,a:hours+" цаг"},{q:SLEEP_Q.bf,a:bf},
+      ans:[{q:"Ажлын байр",a:loc},{q:SLEEP_Q.bed,a:bed},{q:SLEEP_Q.wake,a:wake},{q:SLEEP_Q.hours,a:hoursNight+" цаг"},{q:SLEEP_Q.day,a:hoursDay+" цаг"},{q:"Нийт нойр",a:hours+" цаг"},{q:SLEEP_Q.bf,a:bf},
         bf==="Тийм"?{q:SLEEP_Q.food,a:food}:{q:SLEEP_Q.reason,a:reason}]};
     write({["sleep/"+id]: rec});
     toast("Илгээгдлээ. Баярлалаа.");
@@ -1312,8 +1348,8 @@ function sleepListPage(){
   const people=[...new Map(all.map(x=>[x.sap, x.name||x.sap])).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
   const f=all.filter(x=>(!SLF.who||x.sap===SLF.who) && (!SLF.from||(x.date||"")>=SLF.from) && (!SLF.to||(x.date||"")<=SLF.to) && (!SLF.bf||x.bf===SLF.bf) && (!SLF.loc||sleepLoc(x)===SLF.loc));
   const dept=x=>{ const w=(DB.users||{})[keyOf(x.sap)]; return albaN(x.alba||(w&&w.alba)); };
-  const avg = f.filter(x=>typeof x.hours==="number"); const avgH = avg.length ? Math.round(avg.reduce((s,x)=>s+x.hours,0)/avg.length*10)/10 : null;
-  const app = mount(shell("нойр", `${phead("Нойрны чанарын судалгаа", "Хэн, хэзээ, юу гэж бөглөснийг харна.")}
+  const avgH = sleepAvgH(f);
+  const app = mount(shell("нойр", `${phead("Нойрны чанарын судалгаа", "Хэн, хэзээ, юу гэж бөглөснийг харна. Дундаж нь шөнө+өдрийн нийт цаг.")}
     <div class="card filters noprint" id="slfilt"><div class="frow">
       <select id="slwho" aria-label="Ажилтан"><option value="">Бүх ажилтан</option>${people.map(([s,n])=>`<option value="${esc(s)}" ${SLF.who===s?"selected":""}>${esc(n)} (${esc(s)})</option>`).join("")}</select>
       <select id="slbf" aria-label="Өглөөний цай"><option value="">Өглөөний цай: бүгд</option>${["Тийм","Үгүй"].map(l=>`<option ${SLF.bf===l?"selected":""}>${l}</option>`).join("")}</select>
@@ -1321,13 +1357,36 @@ function sleepListPage(){
       <label class="fdate">Эхлэх <input type="date" id="slfrom" value="${esc(SLF.from)}"/></label>
       <label class="fdate">Дуусах <input type="date" id="slto" value="${esc(SLF.to)}"/></label>
       <button class="btn ghost sm" id="slclr">Цэвэрлэх</button></div>
-      <p class="muted" id="slcnt">${f.length} / ${all.length} бүртгэл${avgH!=null?` · Дундаж нойр: ${avgH} цаг`:""}</p></div>
+      <p class="muted" id="slcnt">${f.length} / ${all.length} бүртгэл${avgH!=null?` · Дундаж нойр (нийт): ${avgH} цаг`:""}</p></div>
     <div class="card sltw">
-    ${tbl(["Ажилтан / огноо","Ажлын байр","Нойр","Өглөөний цай"], f.map(x=>`<tr><td><b>${esc(x.name||"")}</b><br><small class="muted">${esc(x.sap)} · ${esc(dept(x))}<br>${esc(x.date)}</small></td><td class="slloc">${esc(sleepLoc(x))}</td><td>${esc(x.bed||"?")}–${esc(x.wake||"?")}<br>${x.hours!=null?`<b class="${x.hours<6?"bad":""}">${esc(x.hours)} цаг</b>`:"—"}</td><td>${x.bf==="Тийм"?'<span class="badge b-ok">Тийм</span>':x.bf==="Үгүй"?'<span class="badge b-wait">Үгүй</span>':"—"}<br><small>${esc(x.bf==="Тийм"?(x.food||""):(x.reason||""))}</small></td></tr>`), all.length?"Шүүлтэд тохирох бүртгэл алга":"Нойрны судалгаа бөглөөгүй байна")}</div>`));
-  bindNav(app);
+    ${tbl(["Ажилтан / огноо","Ажлын байр","Нойр (шөнө / өдөр / нийт)","Өглөөний цай"], f.map(x=>`<tr class="click" data-sv="${esc(x.id)}"><td><b>${esc(x.name||"")}</b><br><small class="muted">${esc(x.sap)} · ${esc(dept(x))}<br>${esc(x.date)}</small></td><td class="slloc">${esc(sleepLoc(x))}</td><td>${esc(x.bed||"?")}–${esc(x.wake||"?")}<br>${sleepBreakHtml(x)}</td><td>${x.bf==="Тийм"?'<span class="badge b-ok">Тийм</span>':x.bf==="Үгүй"?'<span class="badge b-wait">Үгүй</span>':"—"}<br><small>${esc(x.bf==="Тийм"?(x.food||""):(x.reason||""))}</small></td></tr>`), all.length?"Шүүлтэд тохирох бүртгэл алга":"Нойрны судалгаа бөглөөгүй байна")}</div>`));
+  bindNav(app, e=>{ const r=e.target.closest("[data-sv]"); if(r){ sleepView(r.dataset.sv); window.scrollTo(0,0); } });
   const upd=()=>{ SLF={who:$("#slwho").value, bf:$("#slbf").value, loc:$("#slloc").value, from:$("#slfrom").value, to:$("#slto").value}; sleepListPage(); };
   ["#slwho","#slbf","#slloc","#slfrom","#slto"].forEach(k=>$(k).onchange=upd);
   $("#slclr").onclick=()=>{ SLF={who:"",from:"",to:"",bf:"",loc:""}; sleepListPage(); };
+}
+function sleepView(id){
+  const me_ = requireRole("hygiene","manager"); if(!me_) return;
+  const x=(DB.sleep||{})[id]; if(!x) return sleepListPage();
+  view(()=>sleepView(id), false);
+  const n=sleepNightH(x), d=sleepDayH(x), tot=sleepTotalH(x);
+  mount(`${appbar("Нойр · "+esc(x.name||x.sap), esc(x.date), true)}<div class="paper"><div class="formcard" id="sview">
+    <div class="lockgrid">
+      <div class="cell"><span>Нэр</span><b>${esc(x.name||"")}</b></div>
+      <div class="cell"><span>SAP</span><b>${esc(x.sap)}</b></div>
+      <div class="cell"><span>Алба</span><b>${esc(albaN(x.alba))}</b></div>
+      <div class="cell"><span>Ажлын байр</span><b>${esc(sleepLoc(x))}</b></div>
+      <div class="cell"><span>Огноо</span><b>${esc(x.date)}</b></div>
+    </div>
+    <div class="lockgrid" id="shours">
+      <div class="cell"><span>Шөнийн нойр</span><b>${esc(sleepHrsLabel(n))}</b><small class="muted">${esc(x.bed||"?")}–${esc(x.wake||"?")}</small></div>
+      <div class="cell"><span>Өдрийн нойр</span><b>${esc(sleepHrsLabel(d))}</b></div>
+      <div class="cell"><span>Нийт</span><b class="${tot!=null&&tot<6?"bad":""}">${esc(sleepHrsLabel(tot))}</b></div>
+    </div>
+    <p><b>Өглөөний цай:</b> ${esc(x.bf||"—")}${x.bf==="Тийм" && x.food?" · "+esc(x.food):""}${x.bf==="Үгүй" && x.reason?" · "+esc(x.reason):""}</p>
+    <div class="actions"><button class="btn ghost" id="back">Буцах</button></div>
+  </div></div>`);
+  $("#back").onclick=sleepListPage; $("[data-hback]").onclick=sleepListPage;
 }
 let surveyDraft = null;
 function surveyEditPage(kind){
@@ -2081,6 +2140,8 @@ function workerProfile(sap){
     <div class="wpgrid">
       ${sec("checks","Сүүлийн УХААН", tbl(["Огноо","Байршил","Ажил","Төлөв"], uh.map(x=>`<tr class="click" data-u="${esc(x.id)}"><td>${esc(x.date)}</td><td class="nowrap">${esc(locTxt(x))}</td><td>${esc(x.job||"")}</td><td>${stU(x)}</td></tr>`), "УХААН бүртгэл алга"))}
       ${sec("battery","Ядаргаа", tbl(["Огноо","Дүн","Түвшин"], fa.map(x=>`<tr><td>${esc(x.date)}</td><td>${fatFace(x.level,24)||esc(x.score)}</td><td>${fLvl(x.level)}</td></tr>`), "Ядаргааны үнэлгээ алга"))}
+      ${(()=>{ const sl=list("sleep").filter(x=>x.sap===w.sap).sort(byNew).slice(0,8); const avg=sleepAvgH(list("sleep").filter(x=>x.sap===w.sap));
+        return sec("moon","Нойрны чанар"+(avg!=null?` · дундаж ${avg} цаг`:""), tbl(["Огноо","Шөнө","Өдөр","Нийт"], sl.map(x=>`<tr class="click" data-sv="${esc(x.id)}"><td>${esc(x.date)}</td><td>${esc(sleepHrsLabel(sleepNightH(x)))}</td><td>${esc(sleepHrsLabel(sleepDayH(x)))}</td><td>${esc(sleepHrsLabel(sleepTotalH(x)))}</td></tr>`), "Нойрны судалгаа алга")); })()}
       ${sup?"":sec("virus","Халдварын асуумж", tbl(["Огноо","Дүгнэлт"], inf.map(x=>`<tr><td>${esc(x.date)}</td><td>${vBadge(x.verdict)}</td></tr>`), "Халдварын асуумж алга"))}
       ${sec("calendar","Талбарын хуваарь", tbl(["Ирэх","Гарах","Төлөв"], ro.map(x=>`<tr><td>${esc(x.arrive)}</td><td>${esc(x.leave||"—")}</td><td>${roSt(x)}</td></tr>`), "Хуваарь алга"))}
     </div>
@@ -2127,6 +2188,7 @@ function workerProfile(sap){
     if(e.target.closest("[data-rncancel]")){ WP.open = null; workerProfile(sap); return; }
     const hyr = e.target.closest("[data-wphyg]"); if(hyr){ const h = DB.hygcheck[hyr.dataset.wphyg]; if(h){ hygEdit(h.date, h.alba, h.id); window.scrollTo(0,0); } return; }
     const z = e.target.closest("[data-hzd]"); if(z){ hazardDetail(z.dataset.hzd); window.scrollTo(0,0); }
+    const sv = e.target.closest("[data-sv]"); if(sv && me().role!=="supervisor"){ sleepView(sv.dataset.sv); window.scrollTo(0,0); }
   });
   if(!canEdit) return;
   app.onchange = e=>{
@@ -2188,7 +2250,7 @@ function fatigueListPage(){
   view(fatigueListPage, true);
   const all=fatigueMine(me_).sort(byNew);
   const people=[...new Map(all.map(x=>[x.sap, x.name||x.sap])).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
-  const f=all.filter(x=>(!FTF.who||x.sap===FTF.who) && (!FTF.from||(x.date||"")>=FTF.from) && (!FTF.to||(x.date||"")<=FTF.to) && (!FTF.lvl||x.level===FTF.lvl) && (!FTF.loc||(FTF.loc==="—"?!LOCS.includes(x.loc):x.loc===FTF.loc)));
+  const f=all.filter(x=>(!FTF.who||x.sap===FTF.who) && (!FTF.from||(x.date||"")>=FTF.from) && (!FTF.to||(x.date||"")<=FTF.to) && (!FTF.lvl||x.level===FTF.lvl) && (!FTF.loc||(FTF.loc==="—"?!FAT_LOCS.includes(x.loc):x.loc===FTF.loc)));
   const dept=x=>{ const w=(DB.users||{})[keyOf(x.sap)]; return albaN(x.alba||(w&&w.alba)); };
   const roleOf=x=>{ const w=(DB.users||{})[keyOf(x.sap)]; return roleName(x.role||(w&&w.role)||"")||"—"; };
   const pend = fatIntPending(me_);
@@ -2209,7 +2271,7 @@ function fatigueListPage(){
     <div class="card filters noprint" id="ftfilt"><div class="frow">
       <select id="ftwho" aria-label="Ажилтан"><option value="">Бүх ажилтан</option>${people.map(([s,n])=>`<option value="${esc(s)}" ${FTF.who===s?"selected":""}>${esc(n)} (${esc(s)})</option>`).join("")}</select>
       <select id="ftlvl" aria-label="Түвшин"><option value="">Бүх түвшин</option>${["Бага","Дунд","Өндөр"].map(l=>`<option value="${l}" ${FTF.lvl===l?"selected":""}>${fatLvTxt(l)}</option>`).join("")}</select>
-      <select id="ftloc" aria-label="Байршил"><option value="">Бүх байршил</option>${[...LOCS,"—"].map(l=>`<option value="${esc(l)}" ${FTF.loc===l?"selected":""}>${l==="—"?"Байршилгүй (хуучин)":esc(l)}</option>`).join("")}</select>
+      <select id="ftloc" aria-label="Байршил"><option value="">Бүх байршил</option>${[...FAT_LOCS,"—"].map(l=>`<option value="${esc(l)}" ${FTF.loc===l?"selected":""}>${l==="—"?"Байршилгүй (хуучин)":esc(l)}</option>`).join("")}</select>
       <label class="fdate">Эхлэх <input type="date" id="ftfrom" value="${esc(FTF.from)}"/></label>
       <label class="fdate">Дуусах <input type="date" id="ftto" value="${esc(FTF.to)}"/></label>
       <button class="btn ghost sm" id="ftclr">Цэвэрлэх</button></div>
@@ -2783,6 +2845,7 @@ function reportsPage(){
       ${kpi("k-org","alert","Аюулын мэдээлэл",hz.length,`их/маш их: ${hz.filter(x=>HZ_HIGH(x.risk)).length}`)}
       ${kpi("k-red "+(od?"hot":""),"clock","Хугацаа хэтэрсэн",od,`нээлттэй: ${hz.filter(x=>HZ_OPEN(x.status)).length}`)}
       ${kpi("k-blu","battery","Ядаргааны асуумж",fa.length,`өндөр: ${sum(fHi)}`)}
+      ${(()=>{ const sl=list("sleep").filter(inR); const a=sleepAvgH(sl); return kpi("k-vio","moon","Нойрны дундаж", a!=null?a+" цаг":"—", `${sl.length} бүртгэл · шөнө+өдөр`); })()}
       ${kpi("k-grn","drop","Ариун цэврийн шалгалт",rows,`ажиллахгүй: ${sum(hFail)}${rows?` (${Math.round(100*sum(hFail)/rows)}%)`:""}`)}
       ${kpi("k-vio","virus","Халдварын асуумж",inf.length,`оруулахгүй: ${sum(vS[1].data)}`)}
       ${kpi("k-red "+(hExpN?"hot":""),"book","Цагаан дэвтэр анхаарах",hBad,`дууссан: ${hExpN} · сунгасан: ${rn.length}`)}
@@ -2800,7 +2863,12 @@ function reportsPage(){
       <h4 class="rsub">Түвшингээр — сар/улирал бүрт</h4>
       ${svgBars(cats, FAT_BANDS, {h:200, title:"Ядаргаа түвшингээр"})}
       <h4 class="rsub">Дундаж оноо (0–14) · ногоон≤3 · шар≤7 · улаан≥8</h4>
-      ${svgLine(cats, [{name:"Дундаж оноо", color:CH_COL.blue, data:avg}], {max:14, title:"Ядаргааны дундаж оноо", bands:true})}` : emptyState("Ядаргааны асуумж алга","","battery"))}
+      ${svgLine(cats, [{name:"Дундаж оноо", color:CH_COL.blue, data:avg}], {max:14, title:"Ядаргааны дундаж оноо", bands:true})}
+      <h4 class="rsub">Байршлаар</h4>
+      ${hbars([...FAT_LOCS.map(l=>({k:l, v:fa.filter(x=>x.loc===l).length, color:CH_COL.blue})), {k:"Бусад / хоосон", v:fa.filter(x=>!FAT_LOCS.includes(x.loc)).length, color:CH_COL.gray}].filter(x=>x.v))}` : emptyState("Ядаргааны асуумж алга","","battery"))}
+    ${(()=>{ const sl=list("sleep").filter(inR); const avgH=sleepAvgH(sl); const nAvg=sl.length?sleepRound(sl.reduce((s,x)=>s+(sleepNightH(x)||0),0)/sl.length):null;
+      const dAvg=sl.length?sleepRound(sl.reduce((s,x)=>s+sleepDayH(x),0)/sl.length):null;
+      return sec("moon","Нойрны чанар — дундаж цаг", sl.length? `<p>Нийт <b>${sl.length}</b> бүртгэл · дундаж нойр (шөнө+өдөр): <b id="slavg">${avgH} цаг</b>${nAvg!=null?` · шөнө ${nAvg} · өдөр ${dAvg}`:""}.</p>` : emptyState("Нойрны судалгаа алга","","moon")); })()}
     ${sec("drop","Ариун цэврийн шалгалт — зөрчил", rows? svgBars(cats, [{name:"Ажиллахгүй", color:CH_COL.bad, data:hFail}, {name:"Хангасан", color:CH_COL.ok, data:hOk}, {name:"Бүрэн бус", color:CH_COL.gray, data:hInc}], {title:"Ариун цэврийн шалгалт"})
         + `<h4 class="rsub">Үзүүлэлтээр хангаагүй тоо</h4>` + hbars(HYG_CRIT.map((c,i)=>({k:c, v:critFail[i], color:CH_COL.bad}))) : emptyState("Ариун цэврийн бүртгэл алга","","drop"))}
     ${sec("virus","Халдварын асуумжийн дүгнэлт", inf.length? svgBars(cats, vS, {title:"Халдвар"}) : emptyState("Халдварын асуумж алга","","virus"))}
@@ -4757,8 +4825,8 @@ async function exportExcel(from,to,kinds){
   }
   if(kinds.includes("sleep")){
     const s4=wb.addWorksheet("Нойр");
-    s4.addRow(["Огноо","SAP","Нэр","Алба","Ажлын байр","Унтсан цаг","Сэрсэн цаг","Нойр (цаг)","Өглөөний цай","Юу иддэг","Ороогүй шалтгаан"]);
-    list("sleep").filter(x=>inR(x.date)).sort(byNew).forEach(x=>s4.addRow([x.date,x.sap,x.name,albaN(x.alba),sleepLoc(x),x.bed||"",x.wake||"",x.hours??"",x.bf||"",x.food||"",x.reason||""]));
+    s4.addRow(["Огноо","SAP","Нэр","Алба","Ажлын байр","Унтсан цаг","Сэрсэн цаг","Шөнийн нойр (цаг)","Өдрийн нойр (цаг)","Нийт нойр (цаг)","Өглөөний цай","Юу иддэг","Ороогүй шалтгаан"]);
+    list("sleep").filter(x=>inR(x.date)).sort(byNew).forEach(x=>s4.addRow([x.date,x.sap,x.name,albaN(x.alba),sleepLoc(x),x.bed||"",x.wake||"",sleepNightH(x)??"",sleepDayH(x),sleepTotalH(x)??"",x.bf||"",x.food||"",x.reason||""]));
   }
   if(kinds.includes("water")){
     const s5=wb.addWorksheet("Ус");
