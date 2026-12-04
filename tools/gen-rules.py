@@ -254,6 +254,7 @@ def strict():
         "uhaan": {".read": f"{STAFF_R} || {OWNQ}", ".indexOn": ["sap"], ".write": HYG,
                   "$id": {".write": f"({SUP} && data.exists() && {SAME_ALBA_OLD}) || {OWN_CREATE}"}},  # v14: ахлах өөрийн албаны УХААН-ыг устгаж болно
         # v26/v30: ахлах+менежер ядаргаа уншина; гишүүн бүр өөрийн sap-аар шинээр үүсгэнэ
+        # v41: .write=HYG — зөвхөн эрүүл ахуйч устгана/засна; $id OWN_CREATE — ажилтан зөвхөн шинэ бичлэг үүсгэнэ (устгахгүй)
         "fatigue": {".read": f"{STAFF_R} || {OWNQ}", ".indexOn": ["sap"], ".write": HYG, "$id": {".write": OWN_CREATE}},
         "infect": {".read": f"{HYG} || {OWNQ}", ".indexOn": ["sap"], ".write": HYG, "$id": {".write": OWN_CREATE}},
         # v19: Нойрны чанарын судалгаа — ажилтан өөрийн sap-аар шинээр үүсгэнэ/уншина; эрүүл ахуйч бүгдийг уншина/устгана

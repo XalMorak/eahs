@@ -4,7 +4,7 @@
  * офлайн үед localStorage дээр хадгалж, "pending" дараалалд үлдээгээд холбогдмогц илгээнэ.
  */
 /* ---------- Алдаа барих (v13: «Алдаа мэдээлэх»-д хавсаргана) — хамгийн эхэнд, ачаалах үеийн алдааг ч барина ---------- */
-const APP_VER = "v40 · 2026-12-03";
+const APP_VER = "v41 · 2026-12-04";
 const BUG_ERRS = [];   // сүүлийн 10 JS алдаа (ring buffer)
 const bugScrub = s => String(s==null?"":s)
   .replace(/\b(pass(?:word)?|pwd|pin|token|secret|api[_-]?key|key|auth|sig|signature|code|access_token|id_token)=([^&\s"'<>]+)/gi, "$1=[redacted]")
@@ -856,6 +856,9 @@ function workerHome(){
   }
   const infTodo = !!roster && !infect;
   const lastS = list("sleep").filter(x=>x.sap===u.sap).sort(byNew)[0];
+  const myUh = list("uhaan").filter(x=>x && String(x.sap)===String(u.sap))
+    .sort((a,b)=> String(b.date||"").localeCompare(String(a.date||"")) || String(b.time||"").localeCompare(String(a.time||"")) || (b.ts||0)-(a.ts||0) || String(b.id||"").localeCompare(String(a.id||"")))
+    .slice(0,14);
   const advMine = myAdvice(u), advNew = advMine.filter(a=>!advAck(a.id, u.sap)).length;
   const task = (id, icon, title, sub, state, stTxt) => `<button class="home-btn ${state}" id="${id}"><span class="mi">${ic(icon)}</span><span><b>${title}</b><span class="muted">${esc(sub)}</span></span><span class="st">${stTxt}</span></button>`;
   const app = mount(`
@@ -869,6 +872,9 @@ function workerHome(){
     ${task("fat","battery","Ядаргаа"+(lastF&&fatFace(lastF.level)?" "+fatFace(lastF.level,22):""), fatTxt, needF?"todo":"done", needF?"Бөглөх":"Хийгдсэн")}
     ${task("inf","virus","Халдварын асуумж", infTxt, infTodo?"todo":infect?"done":"idle", infect?"Дахин бөглөх":"Бөглөх")}
     ${task("slp","moon","Нойрны чанарын судалгаа", lastS?`Сүүлийн: ${lastS.date}${sleepTotalH(lastS)!=null?" · нийт "+sleepHrsLabel(sleepTotalH(lastS)):""}${(()=>{ const a=sleepAvgH(list("sleep").filter(x=>x.sap===u.sap)); return a!=null?` · дундаж ${a} цаг`:""; })()}`:"Хүссэн үедээ бөглөнө", lastS&&lastS.date===today()?"done":"idle", lastS&&lastS.date===today()?"Дахин бөглөх":"Бөглөх")}
+    </div>
+    <div class="card" id="uhhist"><div class="ctitle">${ic("checks")}<h3>Сүүлийн УХААН хуудас</h3><span class="muted">${myUh.length?myUh.length+(myUh.length===14?" (сүүлийн 14)":""):""}</span></div>
+      ${myUh.length?`<div class="uhlist">${myUh.map(x=>`<button type="button" class="uhitem" data-wuh="${esc(x.id)}"><span><b>${esc(x.date||"")}</b> <span class="muted">${esc(String(x.time||"").replace(x.date||"","").replace(/^[\s,]+/,"").slice(0,22))}</span><small class="muted">${esc(locTxt(x))}${x.job?" · "+esc(x.job):""}${x.risk?" · "+esc(x.risk):""}</small></span>${stU(x)}${ic("chev","sm")}</button>`).join("")}</div>`:`<p class="muted">Бөглөсөн УХААН хуудас алга.</p>`}
     </div>
     ${waterCard(u)}
     ${bestCardHtml(3)}
@@ -890,6 +896,7 @@ function workerHome(){
     <div class="row-gap"><button class="btn ghost" id="haz">${ic("alert")} Аюул мэдэгдэх</button><button class="btn ghost" id="wpw">${ic("key")} Нууц үг солих</button></div></main>`);
   $("#out").onclick = landing;
   $("#uhaan").onclick = uhaanForm;
+  $$("[data-wuh]").forEach(b=> b.onclick = ()=>{ viewUhaan(b.dataset.wuh); window.scrollTo(0,0); });
   $("#fat").onclick = ()=> needF ? fatigueForm() : (lastF && fatLvIdx(lastF.level)>=0 ? fatigueResult(lastF) : toast("Одоо бөглөх шаардлагагүй"));
   $("#inf").onclick = ()=> infectForm();
   $("#slp").onclick = ()=> sleepForm();
@@ -1938,8 +1945,9 @@ function canApproveUhaan(u,x){
 let UH_RET = "";
 function viewUhaan(id){
   const x=DB.uhaan[id]; if(!x) return;
-  if(VIEW.fn===uhaanListPage) UH_RET="list"; else if(VIEW.fn===hygieneHome||VIEW.fn===managerHome||VIEW.fn===supervisorHome) UH_RET="home";
   const u = me(); const who = u?.role;
+  if(who==="worker" && String(x.sap)!==String(u.sap)) return workerHome();
+  if(VIEW.fn===uhaanListPage) UH_RET="list"; else if(VIEW.fn===workerHome||VIEW.fn===uhaanForm) UH_RET="worker"; else if(VIEW.fn===hygieneHome||VIEW.fn===managerHome||VIEW.fn===supervisorHome) UH_RET="home";
   view(()=>viewUhaan(id), false);
   const sym = v => v==="ok"?"✓":v==="na"?"—":v==="no"?"✕":"?";
   const show=(a,pref,src)=>a.map((t,i)=>`<div class="item inl"><p>${esc(t)}</p><b>${sym((src||{})[pref+i])}</b></div>`).join("");
@@ -1959,7 +1967,7 @@ function viewUhaan(id){
     ${canDelUhaan(u,x)?`<button class="btn warn" id="udel">${ic("trash")} Устгах</button>`:""}
     <button class="btn ghost" id="back">Буцах</button></div>
   </div></div>`);
-  const back = ()=> who==="supervisor"?supervisorHome():UH_RET==="list"?uhaanListPage():who==="manager"?managerHome():hygieneHome();
+  const back = ()=> who==="worker"||UH_RET==="worker"?workerHome():who==="supervisor"?supervisorHome():UH_RET==="list"?uhaanListPage():who==="manager"?managerHome():hygieneHome();
   const ud=$("#udel"); if(ud) ud.onclick=()=>{ if(delUhaan(id)) back(); };
   $("#back").onclick=back; $("[data-hback]").onclick=back;
   const ok=$("#ok"), no=$("#no");
@@ -2243,6 +2251,13 @@ function fatigueMine(u){
   if(u.role!=="supervisor" || !albaN(u.alba)) return all;
   return all.filter(x=>{ if(x.sap===u.sap) return true; const w=(DB.users||{})[keyOf(x.sap)]; return albaN(x.alba||(w&&w.alba))===albaN(u.alba); });
 }
+function canDelFatigue(u,x){ return !!(u && x && u.role==="hygiene"); }
+function delFatigue(id){
+  const u=me(), x=(DB.fatigue||{})[id];
+  if(!canDelFatigue(u,x)) return false;
+  if(!confirm(`${x.name||x.sap||""} — ${x.date||""} өдрийн алжаал ядаргааны асуумжийг устгах уу? Энэ үйлдлийг буцаах боломжгүй.`)) return false;
+  write({["fatigue/"+id]: null}); toast("Ядаргааны асуумж устлаа"); return true;
+}
 function fatigueListPage(){
   const me_ = requireRole("hygiene","supervisor","manager"); if(!me_) return;
   const sup = me_.role==="supervisor";
@@ -2277,9 +2292,10 @@ function fatigueListPage(){
       <button class="btn ghost sm" id="ftclr">Цэвэрлэх</button></div>
       <p class="muted" id="ftcnt">${f.length} / ${all.length} бүртгэл</p></div>
     <div class="card">
-    ${tbl(["Огноо","Нэр","Үүрэг","SAP","Тасаг","Байршил","Дүн / хариулт","Түвшин","Ярилцлага",""], f.map(x=>`<tr class="click" data-fv="${esc(x.id)}"><td>${esc(x.date)}</td><td>${esc(x.name||"")}</td><td>${esc(roleOf(x))}</td><td>${esc(x.sap)}</td><td>${esc(dept(x))}</td><td class="nowrap">${esc(locTxt(x))}</td><td>${fatDots(x)}</td><td>${fLvlB(x.level)}</td><td>${fiCell(x)}</td><td><button class="btn sm" data-fv="${esc(x.id)}">Харах</button></td></tr>`), all.length?"Шүүлтэд тохирох бүртгэл алга":"Ядаргааны үнэлгээ алга")}</div>
+    ${tbl(["Огноо","Нэр","Үүрэг","SAP","Тасаг","Байршил","Дүн / хариулт","Түвшин","Ярилцлага",""], f.map(x=>`<tr class="click" data-fv="${esc(x.id)}"><td>${esc(x.date)}</td><td>${esc(x.name||"")}</td><td>${esc(roleOf(x))}</td><td>${esc(x.sap)}</td><td>${esc(dept(x))}</td><td class="nowrap">${esc(locTxt(x))}</td><td>${fatDots(x)}</td><td>${fLvlB(x.level)}</td><td>${fiCell(x)}</td><td class="nowrap"><button class="btn sm" data-fv="${esc(x.id)}">Харах</button>${hyg?` <button class="btn sm warn" data-fdel="${esc(x.id)}" aria-label="Устгах" title="Устгах">${ic("trash","sm")}</button>`:""}</td></tr>`), all.length?"Шүүлтэд тохирох бүртгэл алга":"Ядаргааны үнэлгээ алга")}</div>
     <details class="card noprint" id="fcrit"><summary><b>Үнэлгээний шалгуур</b> <span class="muted">— нийт оноогоор</span></summary>${fatCritHtml()}</details>`));
   app.addEventListener("click", e=>{
+    const d=e.target.closest("[data-fdel]"); if(d){ e.preventDefault(); e.stopImmediatePropagation(); if(delFatigue(d.dataset.fdel)) fatigueListPage(); return; }
     const fi=e.target.closest("[data-fi]"); if(fi){ e.preventDefault(); e.stopImmediatePropagation(); fatIntForm(fi.dataset.fi); window.scrollTo(0,0); return; }
     const fv2=e.target.closest("[data-fiview]"); if(fv2){ e.preventDefault(); e.stopImmediatePropagation(); const r=(DB.fatint||{})[fv2.dataset.fiview]; if(r) fatIntForm(r.fatId, r.id); window.scrollTo(0,0); return; }
     const r=e.target.closest("[data-fv]"); if(r){ e.preventDefault(); e.stopImmediatePropagation(); fatigueView(r.dataset.fv); window.scrollTo(0,0); }
@@ -2309,8 +2325,9 @@ function fatigueView(id){
     <p class="fvlv">${fatFace(x.level,40)} <b>Оноо:</b> ${esc(x.score)}${x.max?"/"+esc(x.max):""} · <b>Түвшин:</b> ${fLvlB(x.level)}${x.time?' <span class="muted">· '+esc(x.time)+'</span>':""}</p>
     <h4>Асуулт, хариулт</h4>
     ${ans.length?ans.map((a,i)=>`<div class="item inl fqa"><p>${i+1}. ${esc(a.q)}</p><b>${esc(a.a==null?"—":a.a)}</b></div>`).join(""):'<p class="muted">Хариултын дэлгэрэнгүй хадгалагдаагүй байна.</p>'}`}
-    <div class="actions"><button class="btn ghost" id="back">Буцах</button></div>
+    <div class="actions">${canDelFatigue(me_,x)?`<button class="btn warn" id="fdel">${ic("trash")} Устгах</button>`:""}<button class="btn ghost" id="back">Буцах</button></div>
   </div></div>`);
+  const fd=$("#fdel"); if(fd) fd.onclick=()=>{ if(delFatigue(id)) fatigueListPage(); };
   $("#back").onclick=fatigueListPage; $("[data-hback]").onclick=fatigueListPage;
 }
 /* ---------- Аюулын хяналт: жагсаалт + шүүлтүүр ---------- */

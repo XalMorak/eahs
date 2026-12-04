@@ -111,6 +111,7 @@ async function strict(){
   await expect('worker: create own fatigue', true, ()=>w.db.ref(V+'fatigue/f9').set({id:'f9',sap:'1108650',date:T,score:2}));
   await expect('worker: create fatigue for other sap', false, ()=>w.db.ref(V+'fatigue/f10').set({id:'f10',sap:'2200',date:T,score:2}));
   await expect('worker: edit existing own fatigue', false, ()=>w.db.ref(V+'fatigue/f1/score').set(0));
+  await expect('worker: delete own fatigue (v41)', false, ()=>w.db.ref(V+'fatigue/f1').remove());
   await expect('worker: create own uhaan + infect', true, ()=>w.db.ref(V).update({'uhaan/u9':{id:'u9',sap:'1108650',alba:'Оюут баар'},'infect/i9':{id:'i9',sap:'1108650',verdict:'huleegdej'}}));
   await expect('worker: set own infect verdict', false, ()=>w.db.ref(V+'infect/i1/verdict').set('orjbolno'));
   await expect('worker: sign own hygcheck row', true, ()=>w.db.ref(V).update({[`hygcheck/${T}_Оюут баар/rows/1108650/sign`]:true,[`hygcheck/${T}_Оюут баар/rows/1108650/signAt`]:'x'}));
@@ -133,6 +134,7 @@ async function strict(){
   await expect('hyg: user with bad role', false, ()=>h.db.ref(V+'users/x').set({sap:'x',name:'X',role:'root'}));
   await expect('hyg: delete any uhaan (v14)', true, async()=>{ await h.db.ref(V+'uhaan/u3').remove(); await owner('eahs/v2/uhaan/u3','PUT',{id:'u3',sap:'2200',alba:'Оффис',date:T,status:'huleegdej'}); });
   await expect('hyg: read fatigue list', true, ()=>h.db.ref(V+'fatigue').once('value'));
+  await expect('hyg: delete fatigue (v41)', true, async()=>{ await h.db.ref(V+'fatigue/f2').remove(); await owner('eahs/v2/fatigue/f2','PUT',{id:'f2',sap:'2200',date:T,score:9}); });
   await expect('hyg: change role / delete role', true, async()=>{ await h.db.ref(V+'roles/newuid/role').set('supervisor'); await h.db.ref(V+'roles/newuid').remove(); });
   await expect('hyg: hazard tracking update (status, assignee, due, log)', true, ()=>h.db.ref(V).update({'hazards/hHigh/status':'Хийгдэж буй','hazards/hHigh/assignee':'akhakh','hazards/hHigh/due':'2026-10-01','hazards/hHigh/log/l1':{ts:1,text:'Төлөв'}}));
   await expect('hyg: det > 1000', false, ()=>h.db.ref(V+'hazards/hHigh/det').set('a'.repeat(1001)));
@@ -149,6 +151,7 @@ async function strict(){
   await expect('sup claim correct', true, ()=>claim(s.db,su,'akhakh','supervisor','1234'));
   await expect('sup: read users/hazards/notifs/photos', true, async()=>{ for(const c of ['users','hazards','notifs','photos','uhaan','hygcheck']) await s.db.ref(V+c).once('value'); });
   await expect('sup: read fatigue (v26)', true, ()=>s.db.ref(V+'fatigue').once('value'));
+  await expect('sup: delete fatigue (v41, hygiene only)', false, ()=>s.db.ref(V+'fatigue/f1').remove());
   await expect('sup: read roles of others', false, ()=>s.db.ref(V+'roles').once('value'));
   await expect('sup: approve uhaan own alba', true, ()=>s.db.ref(V).update({'uhaan/u1/status':'batlagdsan','uhaan/u1/supervisor':'Д'}));
   await expect('sup: approve uhaan old name «Манлай баар» → Бар (same alba)', true, ()=>s.db.ref(V+'uhaan/u2/status').set('batlagdsan'));
